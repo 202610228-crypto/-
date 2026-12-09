@@ -1,0 +1,3160 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>티켓팅 마스터 - 멜론 · NOL · 쿠팡플레이 실전 시뮬레이터</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-variant-numeric: tabular-nums;
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Seat Animation */
+        .seat-btn {
+            transition: transform 0.06s ease, background-color 0.08s ease;
+        }
+        .seat-btn:active:not(:disabled) {
+            transform: scale(0.82);
+        }
+        .zone-poly {
+            cursor: pointer;
+            transition: opacity 0.15s ease, stroke-width 0.15s ease;
+        }
+        .zone-poly:hover {
+            opacity: 0.85;
+            stroke: #0f172a;
+            stroke-width: 2px;
+        }
+        /* NOL Ticket Circular Dot Seats */
+        .nol-dot {
+            transition: transform 0.08s ease;
+        }
+        .nol-dot:active:not(:disabled) {
+            transform: scale(0.75);
+        }
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .animate-slide-up {
+            animation: slideUp 0.22s ease-out forwards;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen flex flex-col">
+
+    <!-- ==================== 1. SIMULATOR TOP CONTROL BAR ==================== -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200 px-2.5 sm:px-3 py-2 shadow-sm overflow-x-clip">
+        <div class="max-w-lg w-full mx-auto flex flex-wrap items-center justify-between gap-1.5 sm:gap-2">
+            <!-- Platform Switcher Tabs -->
+            <div class="flex items-center bg-slate-100 p-1 rounded-xl gap-1 shrink-0">
+                <button id="tab-melon" onclick="switchPlatform('melon')" class="px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-600">
+                    멜론티켓
+                </button>
+                <button id="tab-nol" onclick="switchPlatform('nol')" class="px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all bg-[#4154FF] text-white shadow-sm">
+                    NOL 티켓
+                </button>
+                <button id="tab-coupang" onclick="switchPlatform('coupang')" class="px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold transition-all text-slate-600">
+                    쿠팡플레이
+                </button>
+            </div>
+
+            <!-- Server Clock & Controls -->
+            <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 max-w-full">
+                <button onclick="openViewModal()" class="bg-emerald-100 hover:bg-emerald-200 text-emerald-950 px-2 py-1 rounded-lg text-[11px] font-black transition flex items-center gap-1 shrink-0" title="공연장 자리 시야 공유">
+                    👀 자리시야
+                </button>
+                <button onclick="openRankingModal()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 px-2 py-1 rounded-lg text-[11px] font-black transition flex items-center gap-1 shrink-0" title="실시간 티켓팅 순위">
+                    🏆 랭킹
+                </button>
+                <button onclick="openLoginModal()" id="user-profile-btn" class="bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-1 rounded-lg text-[11px] font-bold transition truncate max-w-[76px] shrink-0" title="닉네임 로그인">
+                    👤 로그인
+                </button>
+                <div class="bg-slate-900 text-white px-2 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="server-clock" class="font-mono-num text-[11px] sm:text-xs font-bold tracking-tight">19:59:55.00</span>
+                </div>
+                <select id="venue-select" onchange="changeVenue()" class="bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none max-w-[125px] truncate">
+                    <option value="jangchung" selected>장충체육관</option>
+                    <option value="inspire">인스파이어 (상)</option>
+                    <option value="olympic">올림픽주경기장 (상)</option>
+                </select>
+                <select id="difficulty-select" onchange="changeDifficulty()" class="bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-700 focus:outline-none max-w-[104px] truncate">
+                    <option value="easy">연습(쉬움)</option>
+                    <option value="normal" selected>실전(보통)</option>
+                    <option value="hard">피켓팅(상)</option>
+                </select>
+                <button onclick="resetCountdown(5)" class="bg-slate-200 hover:bg-slate-300 text-slate-800 px-2 py-1 rounded-lg text-[11px] font-bold transition shrink-0" title="오픈 5초 전으로 리셋">
+                    ↻ 5초전
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== REAL-TIME RANKING PREVIEW STRIP ==================== -->
+    <div onclick="openRankingModal()" class="max-w-lg w-full mx-auto bg-slate-900 text-white px-3.5 py-2 flex items-center justify-between text-xs cursor-pointer hover:bg-slate-800 transition border-x border-slate-700">
+        <div class="flex items-center gap-2 min-w-0">
+            <span class="px-1.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-[10px] shrink-0">실시간 1위</span>
+            <span id="top-rank-banner-text" class="truncate font-bold text-slate-100">불러오는 중...</span>
+        </div>
+        <span class="text-[11px] text-amber-300 font-bold shrink-0 ml-2">전체 순위 ›</span>
+    </div>
+
+    <!-- ==================== 2. MOBILE-STYLE CONCERT DETAIL PAGE ==================== -->
+    <main id="main-detail-container" class="flex-1 max-w-lg w-full mx-auto bg-white shadow-sm border-x border-slate-200 flex flex-col pb-24">
+        
+        <!-- [LAYOUT A] MELON & COUPANG HERO HEADER -->
+        <div id="hero-melon-style" class="relative overflow-hidden bg-slate-900 text-white">
+            <!-- Background Blur Layer -->
+            <div id="hero-blur-bg" class="absolute inset-0 bg-cover bg-center opacity-45 blur-md scale-110"></div>
+            <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-black/40 to-black/80"></div>
+
+            <!-- App Top Nav Bar -->
+            <div class="relative z-10 flex items-center justify-between px-4 py-3 text-white/90">
+                <div class="flex items-center gap-4">
+                    <span class="text-lg font-light">‹</span>
+                    <span class="text-base">☰</span>
+                </div>
+                <span id="app-top-logo" class="text-xs font-black tracking-wider opacity-90">MELON TICKET</span>
+                <span class="text-sm">🔍</span>
+            </div>
+
+            <!-- Poster & Title Info -->
+            <div class="relative z-10 px-4 pt-1 pb-5 flex gap-4 items-start">
+                <div class="w-28 sm:w-32 aspect-[3/4] rounded-md overflow-hidden shadow-xl shrink-0 border border-white/15 bg-slate-900 relative">
+                    <img id="event-poster" src="" alt="공연 포스터" class="w-full h-full object-cover">
+                </div>
+
+                <div class="flex-1 min-w-0 pt-0.5">
+                    <div class="flex flex-wrap gap-1 mb-2">
+                        <span id="badge-exclusive" class="px-1.5 py-0.5 text-[10px] font-bold bg-[#00CD3C] text-white rounded-sm">단독판매</span>
+                        <span id="badge-auth" class="px-1.5 py-0.5 text-[10px] font-bold bg-[#e11d48] text-white rounded-sm">인증예매</span>
+                        <span id="badge-extra" class="px-1.5 py-0.5 text-[10px] font-bold bg-blue-600 text-white rounded-sm hidden">와우회원</span>
+                    </div>
+                    <h2 id="event-title" class="text-base sm:text-lg font-bold leading-snug text-white mb-2 break-keep">
+                        2025-26 fromis_9 WORLD TOUR ENCORE [NOW TOMORROW.]
+                    </h2>
+                    <p id="event-meta-sub" class="text-xs text-white/75">콘서트 &nbsp;|&nbsp; 9세 이상</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- [LAYOUT B] NOL TICKET HERO HEADER -->
+        <div id="hero-nol-style" class="hidden bg-white">
+            <!-- Top Back Bar -->
+            <div class="px-4 py-3 flex items-center justify-between">
+                <span class="text-xl text-slate-800 font-light">‹</span>
+                <span class="text-xs font-black tracking-wider text-[#4154FF]">NOL TICKET</span>
+                <span class="w-4"></span>
+            </div>
+
+            <!-- Centered Blurred Card Poster -->
+            <div class="px-4">
+                <div class="relative rounded-2xl overflow-hidden bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 py-6 flex items-center justify-center shadow-inner">
+                    <div class="w-44 sm:w-48 aspect-[3/4] rounded-xl overflow-hidden shadow-2xl border border-white/20">
+                        <img id="nol-event-poster" src="https://placehold.co/300x400/1e1b4b/e0e7ff?text=fromis_9+ENCORE" alt="프로미스나인 포스터" class="w-full h-full object-cover">
+                    </div>
+                    <span class="absolute bottom-3 right-3 bg-black/60 text-white text-[10px] font-mono-num px-2 py-0.5 rounded-full">1 / 1</span>
+                </div>
+            </div>
+
+            <!-- Title + Heart/Share -->
+            <div class="px-4 pt-4 pb-3 flex items-start justify-between gap-3">
+                <h2 id="nol-event-title" class="text-lg sm:text-xl font-black text-slate-900 leading-snug break-keep">
+                    2025-26 fromis_9 WORLD TOUR ENCORE 〈NOW TOMORROW.〉
+                </h2>
+                <div class="flex items-center gap-3 text-slate-600 text-lg shrink-0 pt-1">
+                    <span>♡</span>
+                    <span>⍗</span>
+                </div>
+            </div>
+
+            <!-- Pill Tabs -->
+            <div class="px-4 pb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <span class="px-3 py-1.5 rounded-full border border-slate-300 text-xs font-bold text-slate-800 whitespace-nowrap">공지사항</span>
+                <span class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap">상품상세</span>
+                <span class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap">가격</span>
+                <span class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap">이용안내</span>
+                <span class="px-3 py-1.5 rounded-full border border-slate-200 text-xs font-medium text-slate-600 whitespace-nowrap">취소 및 환불</span>
+            </div>
+
+            <!-- Pre-sale / General Sale Cards -->
+            <div class="px-4 pb-4 grid grid-cols-2 gap-2.5">
+                <div class="border border-slate-200 rounded-xl p-3 bg-white">
+                    <div class="text-[11px] font-bold text-slate-700 mb-0.5">국내 페이지 선예매</div>
+                    <div class="text-xs font-black text-[#4154FF] mb-1.5">오늘 20:00</div>
+                    <span class="inline-block px-2 py-0.5 rounded bg-indigo-50 text-[#4154FF] text-[10px] font-bold">Today</span>
+                </div>
+                <div class="border border-slate-200 rounded-xl p-3 bg-white">
+                    <div class="text-[11px] font-bold text-slate-700 mb-0.5">일반 예매</div>
+                    <div class="text-xs font-black text-[#4154FF] mb-1.5">내일 20:00</div>
+                    <span class="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold">D-1</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Pills (Melon Style only) -->
+        <div id="melon-action-pills" class="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2 bg-white">
+            <div class="flex items-center gap-2">
+                <span class="px-3 py-1.5 rounded-full border border-slate-300 text-xs font-medium text-slate-600">✓ 공연플래너 담기</span>
+                <span id="auth-guide-pill" class="px-3 py-1.5 rounded-full border border-rose-300 text-xs font-bold text-rose-500">인증예매 안내 ›</span>
+            </div>
+            <span class="text-slate-400 text-sm px-2">🔗</span>
+        </div>
+
+        <!-- Event Basic Spec Table -->
+        <div class="px-4 py-4 space-y-2.5 text-xs sm:text-sm border-b-8 border-slate-100">
+            <div class="flex">
+                <span id="label-venue" class="w-20 text-slate-400 shrink-0">공연장</span>
+                <span id="event-venue" class="text-slate-800 font-bold">장충체육관 ›</span>
+            </div>
+            <div class="flex">
+                <span id="label-date" class="w-20 text-slate-400 shrink-0">공연기간</span>
+                <span id="event-date-range" class="text-slate-800 font-medium">2026.01.30 - 2026.02.01</span>
+            </div>
+            <div class="flex">
+                <span class="w-20 text-slate-400 shrink-0">관람시간</span>
+                <span id="event-runtime" class="text-slate-800 font-medium">120분</span>
+            </div>
+            <div id="row-discount" class="flex items-center">
+                <span class="w-20 text-slate-400 shrink-0">할인혜택</span>
+                <span id="discount-badge" class="px-2.5 py-0.5 rounded-full border border-[#00CD3C] text-[#00CD3C] text-[11px] font-bold">무이자</span>
+            </div>
+        </div>
+
+        <!-- Tabs Bar (Melon style) -->
+        <div id="melon-sticky-tabs" class="grid grid-cols-4 text-center border-b border-slate-200 text-xs sm:text-sm font-bold bg-white sticky top-[49px] z-20">
+            <div id="detail-tab-active" class="py-3 border-b-2 border-[#00CD3C] text-[#00CD3C]">상세정보</div>
+            <div class="py-3 text-slate-500 font-medium">기대평 <span class="text-[11px] text-slate-400">614</span></div>
+            <div class="py-3 text-slate-500 font-medium">관람후기 <span class="text-[11px] text-slate-400">421</span></div>
+            <div class="py-3 text-slate-500 font-medium">Q&A <span class="text-[11px] text-slate-400">634</span></div>
+        </div>
+
+        <!-- Detail Info Section (공연시간 & 가격정보) -->
+        <div class="p-4 space-y-6">
+            <div>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-2">공연시간</h3>
+                <p id="detail-schedule-text" class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    2026년 1월 30일(금) ~ 2월 1일(일)<br>
+                    금 오후 7시 30분 / 토 오후 6시 / 일 오후 4시
+                </p>
+            </div>
+
+            <div class="border-t border-slate-100 pt-5">
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 mb-3">가격정보</h3>
+                <div class="text-xs font-bold text-slate-500 mb-2.5">기본가</div>
+                <div id="event-prices-grid" class="grid grid-cols-2 gap-y-2.5 gap-x-4 text-xs sm:text-sm">
+                    <!-- Dynamic price list with color squares -->
+                </div>
+            </div>
+
+            <!-- 공연장별 자리 시야 바로가기 카드 -->
+            <div class="border-t border-slate-100 pt-5">
+                <div class="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-black text-emerald-950">👀 공연장 자리 시야 후기 &amp; 사진 공유</div>
+                        <p class="text-[11px] text-emerald-800/85 mt-0.5 leading-relaxed">
+                            장충체육관 · 인스파이어 아레나 · 올림픽주경기장 구역/열별 실제 시야를 올리고 확인해보세요.
+                        </p>
+                    </div>
+                    <button onclick="openViewModal()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shrink-0 transition shadow-sm">
+                        시야 보러가기
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-xs text-slate-600 leading-relaxed">
+                <span class="font-black text-slate-800">💡 실전 가이드:</span>
+                <span id="platform-tip-text"></span>
+            </div>
+        </div>
+    </main>
+
+    <!-- ==================== FIXED BOTTOM BOOKING BAR (하단 고정 예매하기 바) ==================== -->
+    <div id="bottom-booking-bar" class="fixed bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 px-3 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]">
+        <div class="max-w-lg mx-auto flex items-center gap-2">
+            <button id="main-book-btn" onclick="handleMainBookClick()"
+                class="flex-1 py-3.5 rounded-xl font-black text-sm sm:text-base bg-slate-200 text-slate-500 transition flex items-center justify-center gap-2">
+                <span>예매 오픈까지</span>
+                <span id="countdown-label" class="font-mono-num">00:05.00</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== NOL TICKET PRE-OPEN WAIT MODAL ==================== -->
+    <div id="nol-wait-modal" class="fixed inset-0 z-40 hidden bg-[#f4f5f8] flex flex-col max-w-lg mx-auto border-x border-slate-200">
+        <div class="px-4 py-3 flex items-center justify-between bg-[#f4f5f8]">
+            <button onclick="closeNolWaitModal()" class="text-xl text-slate-800 px-1">‹</button>
+            <span class="text-xs font-black text-[#4154FF]">NOL TICKET</span>
+            <span class="w-4"></span>
+        </div>
+        <div class="px-5 pt-2">
+            <h3 class="text-lg font-black text-slate-900">예매는 오픈 시간부터 가능해요</h3>
+        </div>
+        <div class="flex-1 flex flex-col items-center justify-center px-6 text-center">
+            <div class="w-44 aspect-[3/4] rounded-2xl overflow-hidden shadow-xl border border-slate-200 mb-4 bg-slate-900">
+                <img src="https://placehold.co/300x400/1e1b4b/e0e7ff?text=fromis_9+ENCORE" alt="공연 포스터" class="w-full h-full object-cover">
+            </div>
+            <div class="text-sm font-black text-slate-900 leading-snug max-w-[260px]">
+                2026 fromis_9 WORLD TOUR ENCORE 〈NOW TOMORROW.〉
+            </div>
+        </div>
+        <div class="p-4 bg-[#f4f5f8]">
+            <button id="nol-wait-action-btn" onclick="proceedFromNolWait()" disabled
+                class="w-full py-3.5 rounded-xl bg-slate-200 text-slate-400 font-black text-sm transition">
+                20:00 예매하기 (<span id="nol-wait-countdown" class="font-mono-num">00:05.00</span>)
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== ROUND SELECTION BOTTOM SHEET ==================== -->
+    <div id="round-sheet-backdrop" onclick="closeRoundBottomSheet(event)" class="fixed inset-0 z-40 hidden bg-black/60 flex items-end justify-center">
+        <!-- [1] MELON & COUPANG BOTTOM SHEET -->
+        <div id="sheet-standard-container" onclick="event.stopPropagation()" class="bg-[#f7f8fa] w-full max-w-lg rounded-t-2xl shadow-2xl overflow-hidden animate-slide-up">
+            <div class="px-5 pt-5 pb-3 bg-white flex items-start justify-between">
+                <div>
+                    <h3 id="round-sheet-title" class="text-base sm:text-lg font-black text-slate-900">회차를 선택해주세요</h3>
+                    <p id="coupang-sheet-countdown-wrap" class="hidden mt-1 text-xs text-slate-600 leading-relaxed">
+                        오늘 오후 8시부터 티켓 예매가 시작됩니다.<br>
+                        티켓 예매까지 <span id="coupang-sheet-countdown" class="font-mono-num font-black text-[#0073E6]">00:05</span> 남았습니다.
+                    </p>
+                </div>
+                <button onclick="closeRoundBottomSheet()" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">✕</button>
+            </div>
+            <div id="round-options-list" class="p-3 space-y-2.5 max-h-[58vh] overflow-y-auto bg-[#f7f8fa]"></div>
+            <div id="coupang-sheet-footer" class="hidden p-3.5 bg-white border-t border-slate-200">
+                <button id="coupang-sheet-submit-btn" onclick="submitCoupangTicketSheet()" disabled
+                    class="w-full py-3.5 rounded-xl font-black text-sm bg-slate-200 text-slate-400 transition">
+                    티켓 예매하기
+                </button>
+            </div>
+        </div>
+
+        <!-- [2] NOL TICKET CALENDAR DATE & SESSION SHEET -->
+        <div id="sheet-nol-calendar-container" onclick="event.stopPropagation()" class="hidden bg-white w-full max-w-lg rounded-t-3xl shadow-2xl overflow-hidden animate-slide-up px-5 pt-3 pb-6">
+            <button onclick="closeRoundBottomSheet()" class="w-full flex justify-center py-1 text-slate-300 hover:text-slate-500">
+                <svg class="w-6 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+
+            <div class="flex items-center justify-center gap-5 my-2">
+                <button onclick="changeNolCalendarMonth(-1)" id="nol-cal-prev" class="text-slate-400 hover:text-slate-800 text-base px-2 py-1 font-bold">‹</button>
+                <span id="nol-cal-month-label" class="text-base sm:text-lg font-black text-slate-900 tracking-tight font-mono-num">2026.01</span>
+                <button onclick="changeNolCalendarMonth(1)" id="nol-cal-next" class="text-slate-400 hover:text-slate-800 text-base px-2 py-1 font-bold">›</button>
+            </div>
+
+            <div class="grid grid-cols-7 text-center text-xs font-bold text-slate-400 mt-3 mb-2">
+                <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+            </div>
+
+            <div id="nol-cal-days-grid" class="grid grid-cols-7 gap-y-1.5 text-center text-xs sm:text-sm font-bold"></div>
+
+            <div class="mt-4">
+                <div id="nol-cal-session-card" class="rounded-xl border border-[#8b98ff] bg-[#f8f9ff] px-4 py-3.5">
+                    <div id="nol-cal-session-time" class="text-sm sm:text-base font-black text-[#4154FF] mb-1">7:30 PM</div>
+                    <div id="nol-cal-session-seats" class="text-xs text-slate-700 font-medium flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span>VIP석 <strong class="font-black text-slate-900">116</strong></span>
+                        <span class="text-slate-300">|</span>
+                        <span>일반석 <strong class="font-black text-slate-900">199</strong></span>
+                        <span class="text-slate-300">|</span>
+                        <span>시야제한석 <strong class="font-black text-slate-900">82</strong></span>
+                    </div>
+                    <div id="nol-cal-cast-text" class="text-[11px] text-slate-400 mt-1">fromis_9 (이새롬, 송하영, 박지원, 노지선, 이서연, 이채영, 이나경, 백지헌)</div>
+                </div>
+            </div>
+
+            <button id="nol-cal-confirm-btn" onclick="confirmNolCalendarSelection()"
+                class="mt-4 w-full py-3.5 rounded-xl bg-[#4154FF] hover:brightness-105 text-white font-black text-sm sm:text-base shadow-md transition">
+                선택하기
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== TICKETING MODAL CONTAINER ==================== -->
+    <div id="ticketing-modal" class="fixed inset-0 z-50 hidden bg-slate-900/75 flex flex-col max-w-lg mx-auto border-x border-slate-300 shadow-2xl">
+        <!-- Melon / Coupang Top Bar -->
+        <div id="modal-header-melon" class="bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between shrink-0">
+            <span id="elapsed-timer" class="font-mono-num text-xs font-bold text-slate-400">0.00s</span>
+            <h3 id="modal-event-title" class="text-xs sm:text-sm font-black text-slate-900 truncate max-w-[240px]">
+                2026 fromis_9 WORLD TOUR ENCORE [NOW TOMORROW.]
+            </h3>
+            <button onclick="closeTicketingModal()" class="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
+        </div>
+
+        <!-- NOL Ticket Top Bar -->
+        <div id="modal-header-nol" class="hidden bg-white px-4 pt-3 pb-2 shrink-0">
+            <div class="flex items-start justify-between">
+                <div class="min-w-0 pr-2">
+                    <div class="text-sm font-black text-slate-900">좌석 선택</div>
+                    <div id="nol-modal-subtitle" class="text-[11px] text-slate-500 truncate">2026 fromis_9 WORLD TOUR ENCORE 〈NOW TOMORROW.〉</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span id="nol-seat-hold-timer" class="font-mono-num text-sm font-black text-[#4154FF]">9:59</span>
+                    <button onclick="closeTicketingModal()" class="text-slate-700 text-xl leading-none">✕</button>
+                </div>
+            </div>
+            <button onclick="changeRoundFromModal()" class="mt-2.5 w-full px-3 py-2 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs font-bold text-slate-800">
+                <span>📅 <span id="nol-selected-round-text">2026.01.30(금) 7:30 PM</span></span>
+                <span class="text-slate-400">⌄</span>
+            </button>
+        </div>
+
+        <!-- Selected Round Bar (Melon/Coupang) -->
+        <div id="modal-date-bar" class="hidden bg-[#eceef1] border-b border-slate-200 px-4 py-2 flex items-center justify-between text-xs shrink-0">
+            <span id="modal-selected-round-text" class="font-bold text-slate-800">2026.01.30(금) 19시 30분</span>
+            <button onclick="changeRoundFromModal()" class="px-2.5 py-0.5 rounded-full border border-slate-300 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-50">
+                날짜변경
+            </button>
+        </div>
+
+        <!-- Modal Body Wrapper -->
+        <div class="flex-1 flex flex-col overflow-hidden relative">
+
+            <!-- ==================== SCREEN A: VIRTUAL QUEUE ==================== -->
+            <div id="screen-queue" class="flex-1 flex flex-col overflow-y-auto">
+                
+                <!-- [1] MELON / COUPANG POPUP QUEUE -->
+                <div id="queue-ui-melon" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 bg-black/50 text-center">
+                    <div class="max-w-[380px] w-full bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+                        <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-center justify-between">
+                            <span class="w-5"></span>
+                            <h3 id="queue-event-title" class="text-sm sm:text-base font-bold text-slate-900 truncate max-w-[260px]">
+                                2026 fromis_9 WORLD TOUR ENCORE
+                            </h3>
+                            <button onclick="closeTicketingModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+                        </div>
+
+                        <div class="px-5 pt-5 pb-6">
+                            <div class="flex items-center justify-center gap-1.5 mb-2">
+                                <span id="queue-status-badge" class="px-2 py-0.5 rounded-full bg-[#ef4444] text-white text-[11px] font-bold">지연</span>
+                                <span class="text-xs sm:text-sm font-bold text-slate-700">좌석 선택 진입 중</span>
+                            </div>
+
+                            <div class="text-2xl sm:text-[28px] font-black tracking-tight mb-1.5" style="color: #00CD3C;" id="queue-main-headline">
+                                내 대기순서 <span id="queue-number" class="underline decoration-2 underline-offset-4 font-mono-num">2004</span>번째
+                            </div>
+
+                            <div class="text-xs sm:text-sm font-bold text-slate-700 mb-6">
+                                뒤에 <span id="queue-behind-number" class="underline underline-offset-2 font-mono-num">1242</span>명 / <span id="queue-eta" class="underline underline-offset-2 font-mono-num">12초</span> 소요 예상
+                            </div>
+
+                            <div class="px-2 mb-6">
+                                <div class="relative flex items-center justify-between">
+                                    <div class="absolute left-4 right-4 top-3 h-[2px] bg-slate-200"></div>
+                                    <div id="queue-step-line" class="absolute left-4 top-3 h-[2px] bg-[#00CD3C] transition-all duration-300" style="width: 16%;"></div>
+
+                                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                                        <div id="qstep-dot-1" class="w-6 h-6 rounded-full bg-[#00CD3C] text-white flex items-center justify-center text-xs font-black shadow-sm">✓</div>
+                                        <span id="qstep-label-1" class="text-[11px] font-bold text-[#00CD3C]">회차선택</span>
+                                    </div>
+                                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                                        <div class="w-6 h-6 flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span></div>
+                                        <span class="text-[11px] font-medium text-slate-400">좌석선택</span>
+                                    </div>
+                                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                                        <div class="w-6 h-6 flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span></div>
+                                        <span class="text-[11px] font-medium text-slate-400">가격선택</span>
+                                    </div>
+                                    <div class="relative z-10 flex flex-col items-center gap-1.5">
+                                        <div class="w-6 h-6 flex items-center justify-center"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span></div>
+                                        <span class="text-[11px] font-medium text-slate-400">배송결제</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <ul class="text-left text-[11px] text-slate-500 space-y-1 bg-slate-50 p-3 rounded-lg">
+                                <li>• 현재 접속량이 많아 대기 중입니다. 잠시만 기다려 주시면 다음 단계로 안전하게 자동 접속합니다.</li>
+                                <li>• 새로 고침 하시면 순번이 뒤로 밀리니 주의해주세요.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [2] NOL TICKET & COUPANG PLAY DEDICATED FULL-SCREEN QUEUE -->
+                <div id="queue-ui-nol" class="hidden flex-1 bg-[#f5f6f8] px-5 pt-4 pb-8 flex flex-col justify-between text-left overflow-y-auto">
+                    <div>
+                        <div id="coupang-queue-exit-row" class="hidden flex justify-end mb-2">
+                            <button onclick="closeTicketingModal()" class="text-xs font-bold text-slate-600 hover:text-slate-900">나가기</button>
+                        </div>
+
+                        <h3 class="text-[21px] sm:text-2xl font-black text-slate-900 leading-snug tracking-tight">
+                            접속 인원이 많아 대기 중입니다.<br>
+                            <span id="nol-queue-accent-text" class="text-[#4154FF]">조금만 기다려주세요.</span>
+                        </h3>
+                        <p id="nol-queue-event-title" class="mt-2 text-xs sm:text-sm font-medium text-slate-600 leading-relaxed">
+                            2026 fromis_9 WORLD TOUR ENCORE 〈NOW TOMORROW.〉
+                        </p>
+
+                        <div class="mt-5 bg-white rounded-2xl p-6 shadow-sm border border-slate-100 text-center">
+                            <div class="text-xs sm:text-sm font-bold text-slate-700 mb-1">나의 대기순서</div>
+                            <div id="nol-queue-number" class="text-4xl sm:text-[44px] font-black text-slate-900 tracking-tight font-mono-num my-1">
+                                578
+                            </div>
+
+                            <div class="mt-5 mb-6 relative h-8 bg-[#f1f3f6] rounded-full flex items-center px-1.5 overflow-hidden">
+                                <div id="nol-queue-bar-fill" class="h-6 bg-[#4154FF]/15 rounded-full transition-all duration-300 flex items-center justify-end" style="width: 14%; min-width: 28px;">
+                                    <span id="nol-queue-circle-dot" class="w-6 h-6 rounded-full bg-[#4154FF] shadow-md shrink-0 block"></span>
+                                </div>
+                                <span id="nol-queue-right-icon" class="ml-auto pr-2.5 text-slate-300 text-sm select-none">🎟️</span>
+                            </div>
+
+                            <div class="border-t border-slate-100 pt-4 flex items-center justify-between text-xs sm:text-sm">
+                                <span class="text-slate-600 font-medium">현재 대기인원</span>
+                                <span id="nol-queue-total-waiting" class="font-black text-slate-900 font-mono-num">1,114명</span>
+                            </div>
+                        </div>
+
+                        <div id="nol-queue-warning-box" class="mt-4 bg-[#fff4e8] rounded-xl px-4 py-3.5 flex items-start gap-2.5">
+                            <span class="w-4 h-4 rounded-full bg-[#ea580c] text-white text-[10px] font-black flex items-center justify-center shrink-0 mt-0.5">i</span>
+                            <p class="text-xs font-bold text-[#9a3412] leading-relaxed">
+                                예매 화면 이동 후 10분 이내에 좌석 선택을 완료하지 않으면 예매가 자동으로 종료됩니다.
+                            </p>
+                        </div>
+
+                        <ul class="mt-4 space-y-1.5 text-xs text-slate-500 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <span class="text-slate-400">•</span>
+                                <span>잠시만 기다려주시면, 예매하기 페이지로 연결됩니다.</span>
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <span class="text-slate-400">•</span>
+                                <span>새로고침 하거나 재접속 하시면 대기순서가 초기화 되어 대기시간이 더 길어집니다.</span>
+                            </li>
+                        </ul>
+
+                        <div id="coupang-queue-promo-banner" class="hidden mt-5 rounded-2xl overflow-hidden shadow-md bg-gradient-to-r from-[#0ea5e9] via-[#38bdf8] to-[#0284c7] p-4 text-white relative">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] font-black tracking-wider uppercase opacity-90">▶ coupang play</span>
+                                    <div class="text-base font-black mt-1 leading-tight">쿠팡플레이 오리지널 &amp; LIVE</div>
+                                    <div class="text-[11px] font-medium text-white/90 mt-1">지금 쿠팡플레이에서 스트리밍 중</div>
+                                </div>
+                                <div class="w-12 h-12 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center text-2xl shrink-0">
+                                    🎬
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== SCREEN B1: ZONE MAP ==================== -->
+            <div id="screen-zonemap" class="hidden flex-1 flex flex-col overflow-hidden relative bg-white">
+                
+                <!-- 인증예매 CAPTCHA MODAL OVERLAY -->
+                <div id="captcha-overlay" class="absolute inset-0 z-30 bg-black/55 flex items-center justify-center p-5">
+                    <div class="bg-white rounded-2xl shadow-2xl max-w-[330px] w-full p-6 text-center">
+                        <h4 id="captcha-title" class="text-lg font-bold text-[#00CD3C] mb-2">인증예매</h4>
+                        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4">
+                            부정예매 방지를 위해 보안문자를 정확히 입력해주세요.
+                        </p>
+
+                        <div class="flex border border-slate-300 rounded overflow-hidden mb-3 h-16">
+                            <div class="flex-1 bg-white flex items-center justify-center overflow-hidden">
+                                <canvas id="captcha-canvas" width="210" height="62"></canvas>
+                            </div>
+                            <div class="w-11 border-l border-slate-300 flex flex-col divide-y divide-slate-300 bg-slate-50">
+                                <button type="button" onclick="generateCaptcha()" class="flex-1 flex items-center justify-center text-slate-600 hover:bg-slate-100 text-sm" title="새로고침">↻</button>
+                                <button type="button" onclick="showSeatToast('음성안내: 보안문자를 입력해주세요')" class="flex-1 flex items-center justify-center text-slate-600 hover:bg-slate-100 text-sm" title="음성듣기">🔊</button>
+                            </div>
+                        </div>
+
+                        <form onsubmit="verifyCaptcha(event)" class="space-y-3">
+                            <input type="text" id="captcha-input" autocomplete="off" maxlength="6" placeholder="대소문자 구분없이 문자입력"
+                                class="w-full px-3 py-2.5 text-center text-sm font-mono-num font-bold uppercase border border-slate-300 rounded focus:outline-none focus:border-slate-800">
+                            <p id="captcha-error" class="hidden text-[11px] font-bold text-rose-600">⚠️ 보안문자가 일치하지 않습니다.</p>
+                            <button type="submit" id="captcha-submit-btn" class="w-full py-3 rounded-full font-bold text-sm text-white bg-[#00CD3C] hover:opacity-95 transition shadow">
+                                입력완료
+                            </button>
+                        </form>
+
+                        <button type="button" onclick="skipCaptchaTemporarily()" class="mt-3 text-xs text-slate-500 underline hover:text-slate-800">
+                            좌석 먼저 확인하고 나중에 입력하기
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Top/Center: Arena Interactive SVG Map -->
+                <div id="zonemap-canvas-wrapper" class="bg-[#f4f5f7] p-3 border-b border-slate-200 relative flex flex-col items-center justify-center shrink-0">
+                    <p id="zonemap-helper-text" class="text-[9px] text-slate-400 leading-tight mb-1.5 text-center">
+                        ※ 장충체육관 배치도입니다. 구역 클릭 시 상세 좌석도로 이동합니다.
+                    </p>
+
+                    <div id="hwajung-svg-box" class="w-full max-w-[360px] aspect-[4/3] relative flex items-center justify-center">
+                        <svg id="hwajung-svg" viewBox="0 0 400 300" class="w-full h-full select-none">
+                            <path d="M 45 75 L 45 190 Q 45 275 200 275 Q 355 275 355 190 L 355 75" fill="none" stroke="#e2e8f0" stroke-width="2" />
+                            <rect x="135" y="12" width="130" height="26" rx="3" fill="#d1d5db" />
+                            <text x="200" y="29" text-anchor="middle" font-size="12" font-weight="800" fill="#ffffff" letter-spacing="2">STAGE</text>
+                            <rect x="192" y="38" width="16" height="36" fill="#e2e8f0" />
+                            <circle cx="200" cy="78" r="14" fill="#e2e8f0" />
+
+                            <text x="95" y="45" text-anchor="middle" font-size="7" font-weight="700" fill="#94a3b8">FLOOR</text>
+                            <text x="305" y="45" text-anchor="middle" font-size="7" font-weight="700" fill="#94a3b8">FLOOR</text>
+
+                            <rect id="svg-zone-A1" onclick="selectZoneFromMap('A1')" x="128" y="48" width="54" height="44" rx="4" fill="#b59e84" class="zone-poly" />
+                            <text x="155" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">A1</text>
+
+                            <rect id="svg-zone-A2" onclick="selectZoneFromMap('A2')" x="218" y="48" width="54" height="44" rx="4" fill="#b59e84" class="zone-poly" />
+                            <text x="245" y="74" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">A2</text>
+
+                            <rect id="svg-zone-B1" onclick="selectZoneFromMap('B1')" x="128" y="98" width="66" height="44" rx="4" fill="#b59e84" class="zone-poly" />
+                            <text x="161" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">B1</text>
+
+                            <rect id="svg-zone-B2" onclick="selectZoneFromMap('B2')" x="206" y="98" width="66" height="44" rx="4" fill="#b59e84" class="zone-poly" />
+                            <text x="239" y="124" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" pointer-events="none">B2</text>
+
+                            <rect x="172" y="147" width="56" height="14" rx="2" fill="#d1d5db" />
+                            <text x="200" y="157" text-anchor="middle" font-size="8" font-weight="700" fill="#ffffff">CONSOLE</text>
+
+                            <polygon id="svg-zone-101" onclick="selectZoneFromMap('101')" points="62,55 108,55 108,95 62,95" fill="#8b7ef8" class="zone-poly" />
+                            <text x="85" y="79" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">101</text>
+
+                            <polygon id="svg-zone-102" onclick="selectZoneFromMap('102')" points="62,100 108,100 108,140 62,140" fill="#8b7ef8" class="zone-poly" />
+                            <text x="85" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">102</text>
+
+                            <polygon id="svg-zone-103" onclick="selectZoneFromMap('103')" points="62,145 108,145 116,182 72,192" fill="#8b7ef8" class="zone-poly" />
+                            <text x="90" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">103</text>
+
+                            <polygon id="svg-zone-104" onclick="selectZoneFromMap('104')" points="75,197 119,186 144,212 114,242" fill="#8b7ef8" class="zone-poly" />
+                            <text x="113" y="213" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">104</text>
+
+                            <polygon id="svg-zone-105" onclick="selectZoneFromMap('105')" points="119,245 148,215 178,224 166,264" fill="#8b7ef8" class="zone-poly" />
+                            <text x="153" y="242" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">105</text>
+
+                            <polygon id="svg-zone-106" onclick="selectZoneFromMap('106')" points="171,265 182,225 218,225 229,265" fill="#8b7ef8" class="zone-poly" />
+                            <text x="200" y="249" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">106</text>
+
+                            <polygon id="svg-zone-107" onclick="selectZoneFromMap('107')" points="234,264 222,224 252,215 281,245" fill="#8b7ef8" class="zone-poly" />
+                            <text x="247" y="242" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">107</text>
+
+                            <polygon id="svg-zone-108" onclick="selectZoneFromMap('108')" points="286,242 256,212 281,186 325,197" fill="#8b7ef8" class="zone-poly" />
+                            <text x="287" y="213" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">108</text>
+
+                            <polygon id="svg-zone-109" onclick="selectZoneFromMap('109')" points="328,192 284,182 292,145 338,145" fill="#8b7ef8" class="zone-poly" />
+                            <text x="310" y="170" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">109</text>
+
+                            <polygon id="svg-zone-110" onclick="selectZoneFromMap('110')" points="338,140 292,140 292,100 338,100" fill="#8b7ef8" class="zone-poly" />
+                            <text x="315" y="124" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">110</text>
+
+                            <polygon id="svg-zone-111" onclick="selectZoneFromMap('111')" points="338,95 292,95 292,55 338,55" fill="#8b7ef8" class="zone-poly" />
+                            <text x="315" y="79" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" pointer-events="none">111</text>
+
+                            <rect id="svg-zone-112" onclick="selectZoneFromMap('112')" x="62" y="22" width="46" height="28" rx="3" fill="#f472b6" class="zone-poly" />
+                            <text x="85" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" pointer-events="none">112(시제)</text>
+
+                            <rect id="svg-zone-113" onclick="selectZoneFromMap('113')" x="292" y="22" width="46" height="28" rx="3" fill="#f472b6" class="zone-poly" />
+                            <text x="315" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" pointer-events="none">113(시제)</text>
+                        </svg>
+                    </div>
+
+                    <div id="melon-zoom-controls" class="absolute right-3 bottom-3 flex flex-col gap-1.5">
+                        <span class="w-7 h-7 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-500 text-sm shadow-sm">+</span>
+                        <span class="w-7 h-7 rounded-full border border-slate-300 bg-white flex items-center justify-center text-slate-500 text-sm shadow-sm">−</span>
+                    </div>
+                </div>
+
+                <!-- [NOL TICKET ONLY] Floating Dark Prompt Bar -->
+                <div id="nol-zonemap-footer" class="hidden p-4 bg-[#f4f5f7] mt-auto">
+                    <div class="bg-[#2c2d30] text-white text-xs sm:text-sm font-bold px-4 py-3.5 rounded-xl shadow-lg flex items-center justify-between">
+                        <span>원하는 좌석을 직접 선택해주세요. (구역 터치)</span>
+                        <button onclick="refreshAllAvailability()" class="text-xs text-slate-300 hover:text-white underline">↻ 새로고침</button>
+                    </div>
+                </div>
+
+                <!-- [MELON / COUPANG] Split Column [등급 | 구역] -->
+                <div id="melon-split-panel" class="flex-1 grid grid-cols-2 divide-x divide-slate-200 overflow-hidden">
+                    <div class="p-3.5 overflow-y-auto">
+                        <div class="text-xs font-bold text-slate-700 mb-3">등급</div>
+                        <div id="split-grade-list" class="space-y-2"></div>
+                    </div>
+                    <div class="p-3.5 overflow-y-auto flex flex-col">
+                        <div class="text-xs font-bold text-slate-700 mb-3">구역</div>
+                        <div id="split-zone-list" class="flex-1 space-y-1.5">
+                            <div class="h-full flex items-center justify-center text-xs text-slate-400 text-center">
+                                등급을 먼저 선택해 주세요.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [MELON / COUPANG] Bottom Action Bar -->
+                <div id="melon-zonemap-footer" class="p-2.5 bg-white border-t border-slate-200 flex gap-2 shrink-0">
+                    <button onclick="refreshAllAvailability()" class="w-28 py-3.5 border border-slate-400 rounded text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50">
+                        새로고침
+                    </button>
+                    <button id="goto-seatgrid-btn" onclick="openSelectedZoneDetail()" disabled
+                        class="flex-1 py-3.5 rounded text-xs sm:text-sm font-bold bg-[#c8cbd0] text-white cursor-not-allowed transition">
+                        좌석선택
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== SCREEN B2: ZONE DETAIL SEAT GRID ==================== -->
+            <div id="screen-seatdetail" class="hidden flex-1 flex flex-col overflow-hidden relative bg-[#f4f5f7]">
+                
+                <div id="detail-subbar-melon" class="bg-[#eceef1] border-b border-slate-200 px-3 py-2 flex items-center justify-between shrink-0">
+                    <div onclick="backToZoneMap()" class="w-14 h-12 bg-white border border-slate-400 rounded-sm p-1 flex items-center justify-center cursor-pointer shrink-0" title="전체 배치도로 돌아가기">
+                        <svg viewBox="0 0 100 80" class="w-full h-full">
+                            <rect x="30" y="5" width="40" height="10" fill="#cbd5e1" />
+                            <rect x="30" y="20" width="18" height="15" fill="#cbd5e1" />
+                            <rect x="52" y="20" width="18" height="15" fill="#cbd5e1" />
+                            <path d="M 15 20 L 25 20 L 25 55 Q 50 75 75 55 L 75 20 L 85 20 L 85 58 Q 50 85 15 58 Z" fill="#cbd5e1" />
+                            <circle id="minimap-dot" cx="50" cy="65" r="7" fill="#4f46e5" />
+                        </svg>
+                    </div>
+
+                    <div class="text-center">
+                        <div id="detail-zone-title" class="text-sm sm:text-base font-black text-slate-900">106 구역</div>
+                        <div id="detail-zone-grade" class="text-[11px] font-bold text-slate-500">일반석 · 잔여 24석</div>
+                    </div>
+
+                    <button onclick="backToZoneMap()" class="px-2.5 py-1 rounded-full border border-slate-300 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-50 shrink-0">
+                        구역변경
+                    </button>
+                </div>
+
+                <div class="text-center py-1.5 text-[11px] font-bold text-slate-400 bg-[#f4f5f7] shrink-0">
+                    무대방향
+                </div>
+
+                <div class="flex-1 overflow-auto px-3 pb-4 relative flex flex-col items-center">
+                    <div id="detail-zone-card-wrapper" class="w-full max-w-md mx-auto">
+                        <div id="nol-zoomed-zone-header" class="hidden text-center mb-3 pt-1">
+                            <span id="nol-zoomed-zone-num" class="text-2xl font-black text-slate-700 tracking-tight">106</span>
+                        </div>
+                        <div id="detail-rows-container" class="space-y-1.5"></div>
+                    </div>
+                </div>
+
+                <div id="seat-toast" class="hidden absolute top-24 left-1/2 -translate-x-1/2 bg-rose-600 text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg whitespace-nowrap z-30">
+                    ⚠️ 이미 선택된 좌석입니다! (이선좌)
+                </div>
+
+                <!-- [NOL TICKET ONLY] Floating Bottom Bar -->
+                <div id="nol-detail-footer" class="hidden p-3 bg-[#f4f5f7] space-y-2.5 shrink-0">
+                    <div class="flex items-center justify-between px-1">
+                        <button onclick="refreshCurrentZoneSeats()" class="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 text-base hover:bg-slate-50" title="새로고침">
+                            ↻
+                        </button>
+                        <button onclick="backToZoneMap()" class="w-10 h-10 rounded-xl bg-white border border-slate-200 shadow-md flex items-center justify-center text-slate-700 text-sm font-bold hover:bg-slate-50" title="전체 구역 축소">
+                            ↙↗
+                        </button>
+                    </div>
+                    <div id="nol-selected-bar" class="bg-[#2c2d30] text-white rounded-xl p-3.5 shadow-lg">
+                        <div id="nol-bar-empty" class="text-xs sm:text-sm font-bold text-slate-200">
+                            원하는 좌석을 직접 선택해주세요.
+                        </div>
+                        <div id="nol-bar-filled" class="hidden flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div id="nol-bar-seat-text" class="text-xs font-bold text-amber-300 truncate">106구역 B열 5번</div>
+                                <div id="nol-bar-price-text" class="text-xs font-mono-num text-slate-300">154,000원</div>
+                            </div>
+                            <button onclick="goToPayment()" class="px-4 py-2.5 rounded-lg bg-[#4154FF] text-white text-xs sm:text-sm font-black shrink-0 hover:brightness-110">
+                                선택 완료
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- [MELON / COUPANG] Dark Bottom Summary Sheet -->
+                <div id="melon-detail-dark-sheet" class="bg-[#4b4d52] text-white px-4 py-3 shrink-0">
+                    <div class="flex items-center justify-between mb-2">
+                        <span id="dark-selected-label" class="text-xs font-bold text-[#00CD3C]">선택좌석(0)</span>
+                        <span id="dark-total-price" class="text-xs font-mono-num font-bold text-white">0원</span>
+                    </div>
+                    <div id="dark-selected-chips" class="flex flex-wrap gap-1.5 mb-2.5 min-h-[22px]"></div>
+                </div>
+
+                <!-- [MELON / COUPANG] Bottom Action Bar -->
+                <div id="melon-detail-footer" class="p-2.5 bg-white border-t border-slate-200 flex gap-2 shrink-0">
+                    <button onclick="refreshCurrentZoneSeats()" class="w-28 py-3.5 border border-slate-400 rounded text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50">
+                        새로고침
+                    </button>
+                    <button id="seat-complete-btn" onclick="goToPayment()" disabled
+                        class="flex-1 py-3.5 rounded text-xs sm:text-sm font-bold bg-[#c8cbd0] text-white cursor-not-allowed transition">
+                        다음 (0석)
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== SCREEN C: PAYMENT & ORDER ==================== -->
+            <div id="screen-payment" class="hidden flex-1 overflow-y-auto p-4 bg-slate-50 space-y-3">
+                <div class="bg-rose-50 border border-rose-200 p-3 rounded-xl flex items-center justify-between">
+                    <span class="text-xs font-bold text-rose-700">⏰ 좌석 선점 유효시간 내에 결제를 완료하세요.</span>
+                    <span id="payment-hold-timer" class="font-mono-num text-sm font-black text-rose-600">07:00</span>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-slate-200">
+                    <h4 class="text-xs font-black text-slate-900 mb-2.5">1. 티켓 수령방법</h4>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <label class="border-2 border-slate-900 bg-slate-50 p-2.5 rounded-lg flex items-center gap-2 cursor-pointer font-bold">
+                            <input type="radio" name="delivery" checked class="accent-slate-900">
+                            <span id="delivery-opt-1">스마트티켓</span>
+                        </label>
+                        <label class="border border-slate-200 p-2.5 rounded-lg flex items-center gap-2 cursor-pointer text-slate-600">
+                            <input type="radio" name="delivery" class="accent-slate-900">
+                            <span>현장수령</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-slate-200">
+                    <h4 class="text-xs font-black text-slate-900 mb-2.5">2. 결제수단 선택</h4>
+                    <div id="payment-methods-grid" class="grid grid-cols-1 gap-2 text-xs"></div>
+                </div>
+
+                <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-2 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">공연장</span>
+                        <span id="pay-venue-name" class="font-bold text-slate-800">장충체육관</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">선택좌석</span>
+                        <span id="pay-summary-seats" class="font-bold text-slate-800 text-right">-</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">티켓금액 + 예매수수료</span>
+                        <span id="pay-ticket-amount" class="font-mono-num font-bold">0원</span>
+                    </div>
+                    <div class="border-t border-slate-100 pt-2.5 flex justify-between items-center">
+                        <span class="font-black text-slate-800">총 결제금액</span>
+                        <span id="pay-final-total" class="text-lg font-black text-rose-600 font-mono-num">0원</span>
+                    </div>
+                </div>
+
+                <button id="final-pay-btn" onclick="completeBooking()" class="w-full py-3.5 rounded-xl font-black text-sm text-white bg-[#00CD3C] hover:opacity-95 transition shadow-lg">
+                    결제하기
+                </button>
+            </div>
+
+            <!-- ==================== SCREEN D: RESULT & ANALYTICS ==================== -->
+            <div id="screen-result" class="hidden flex-1 overflow-y-auto p-5 bg-slate-50 flex items-center justify-center">
+                <div class="w-full bg-white rounded-2xl border border-slate-200 shadow-lg p-6 text-center">
+                    <div class="inline-block px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-700 mb-2">
+                        🎉 티켓팅 성공!
+                    </div>
+                    <h3 class="text-xl font-black text-slate-900 mb-1">예매가 완료되었습니다</h3>
+                    <p id="res-venue-sub" class="text-xs text-slate-500 mb-5">장충체육관 입성 성공!</p>
+
+                    <div class="grid grid-cols-3 gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200 mb-4">
+                        <div>
+                            <div class="text-[10px] text-slate-400 font-bold">총 소요시간</div>
+                            <div id="stat-total-time" class="text-sm font-black font-mono-num text-slate-900">10.24초</div>
+                        </div>
+                        <div class="border-x border-slate-200">
+                            <div class="text-[10px] text-slate-400 font-bold">정각 반응속도</div>
+                            <div id="stat-reaction-time" class="text-sm font-black font-mono-num text-emerald-600">0.19초</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-slate-400 font-bold">보안문자 통과</div>
+                            <div id="stat-captcha-time" class="text-sm font-black font-mono-num text-indigo-600">2.45초</div>
+                        </div>
+                    </div>
+
+                    <div class="text-left bg-slate-900 text-white p-4 rounded-xl mb-5">
+                        <div class="text-[10px] text-slate-400 font-mono-num mb-1">RESERVATION NO. <span id="res-number">M202699812</span></div>
+                        <div id="res-title" class="text-xs font-black mb-1 truncate">2026 fromis_9 WORLD TOUR ENCORE [NOW TOMORROW.]</div>
+                        <div id="res-venue" class="text-[11px] text-slate-300 mb-1.5">장충체육관</div>
+                        <div id="res-seats" class="text-xs text-amber-400 font-bold">VIP석 A1구역 B열 5번</div>
+                    </div>
+
+                    <div id="result-rank-notice" class="mb-4 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900">
+                        🏆 실시간 랭킹 등록 완료!
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button onclick="openRankingModal()" class="flex-1 py-3 rounded-xl font-black text-sm bg-amber-400 text-slate-950 hover:bg-amber-300 transition">
+                            🏆 순위 확인하기
+                        </button>
+                        <button onclick="closeTicketingModal(); resetCountdown(5);" class="flex-1 py-3 rounded-xl font-black text-sm bg-slate-900 text-white hover:bg-slate-800 transition">
+                            다시 연습하기
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ==================== VENUE SEAT VIEW SHARING MODAL (공연장별 자리 시야 공유) ==================== -->
+    <div id="view-modal" onclick="closeViewModal(event)" class="fixed inset-0 z-50 hidden bg-black/65 flex items-center justify-center p-3 sm:p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[88vh]">
+            <div class="px-5 py-4 bg-emerald-950 text-white flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-black flex items-center gap-1.5">👀 공연장별 자리 시야 공유</h3>
+                    <p class="text-[11px] text-emerald-200/80 mt-0.5">장충체육관 · 인스파이어 아레나 · 올림픽주경기장 시야 제보</p>
+                </div>
+                <button onclick="closeViewModal()" class="text-emerald-200 hover:text-white text-xl leading-none">✕</button>
+            </div>
+
+            <!-- Venue Filter Tabs -->
+            <div class="px-3 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+                <button onclick="setViewVenueFilter('all')" id="view-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white whitespace-nowrap">전체</button>
+                <button onclick="setViewVenueFilter('jangchung')" id="view-filter-jangchung" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 whitespace-nowrap">장충체육관</button>
+                <button onclick="setViewVenueFilter('inspire')" id="view-filter-inspire" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 whitespace-nowrap">인스파이어 아레나</button>
+                <button onclick="setViewVenueFilter('olympic')" id="view-filter-olympic" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 whitespace-nowrap">올림픽주경기장</button>
+            </div>
+
+            <!-- Scrollable Content: Upload Form + Review Feed -->
+            <div class="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50">
+                <!-- New Seat View Upload Form -->
+                <form onsubmit="submitSeatViewReview(event)" class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm space-y-2.5">
+                    <div class="text-xs font-black text-slate-900 flex items-center justify-between">
+                        <span>📸 내 자리 시야 올리기</span>
+                        <span id="view-form-author-badge" class="text-[11px] font-bold text-emerald-700">작성자: 게스트</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 text-xs">
+                        <select id="view-input-venue" class="px-2 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 bg-slate-50">
+                            <option value="jangchung">장충체육관</option>
+                            <option value="inspire">인스파이어 아레나</option>
+                            <option value="olympic">올림픽주경기장</option>
+                        </select>
+                        <input type="text" id="view-input-zone" required maxlength="15" placeholder="구역 (예: 106구역)"
+                            class="px-2.5 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                        <input type="text" id="view-input-row" required maxlength="15" placeholder="열/번호 (예: C열 8번)"
+                            class="px-2.5 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 focus:outline-none focus:border-emerald-600">
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs">
+                        <select id="view-input-rating" class="px-2.5 py-2 border border-slate-200 rounded-lg font-bold text-slate-800 bg-slate-50 flex-1">
+                            <option value="정면·시야 최고">🌟 정면·시야 최고</option>
+                            <option value="전광판·무대 양호" selected>👍 전광판·무대 양호</option>
+                            <option value="일부 무대 가림">⚠️ 일부 무대 가림</option>
+                            <option value="시야제한석 주의">🚧 시야제한석 주의</option>
+                        </select>
+
+                        <label class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer shrink-0 transition">
+                            📷 사진첨부
+                            <input type="file" id="view-photo-file" accept="image/*" onchange="handleViewPhotoSelect(event)" class="hidden">
+                        </label>
+                    </div>
+
+                    <!-- Photo Preview Box -->
+                    <div id="view-photo-preview-wrap" class="hidden relative rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+                        <img id="view-photo-preview-img" src="" alt="시야 사진 미리보기" class="w-full max-h-40 object-cover">
+                        <button type="button" onclick="clearViewPhotoSelection()" class="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-md bg-black/70 text-white text-[11px] font-bold hover:bg-black">
+                            삭제 ✕
+                        </button>
+                    </div>
+
+                    <textarea id="view-input-text" rows="2" required maxlength="240" placeholder="무대와의 거리, 단차, 전광판·스피커 가림 여부 등을 편하게 공유해주세요."
+                        class="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:border-emerald-600 resize-none"></textarea>
+
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs transition shadow-sm">
+                        자리 시야 등록하기
+                    </button>
+                </form>
+
+                <!-- Seat View Feed List -->
+                <div id="view-reviews-container" class="space-y-3">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <div class="p-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
+                <span class="text-slate-500">실제 관람 시야 사진 &amp; 후기 공유</span>
+                <button onclick="closeViewModal()" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PHOTO LIGHTBOX MODAL (시야 사진 확대 보기) ==================== -->
+    <div id="view-lightbox-modal" onclick="closeViewPhotoLightbox()" class="fixed inset-0 z-[60] hidden bg-black/90 flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="max-w-lg w-full flex flex-col items-center gap-3">
+            <img id="view-lightbox-img" src="" alt="시야 확대 사진" class="max-h-[78vh] w-auto rounded-xl shadow-2xl border border-white/15">
+            <div id="view-lightbox-caption" class="text-xs text-white font-bold text-center"></div>
+            <button onclick="closeViewPhotoLightbox()" class="px-5 py-2 rounded-full bg-white text-slate-900 text-xs font-black">닫기</button>
+        </div>
+    </div>
+
+    <!-- ==================== LOGIN MODAL ==================== -->
+    <div id="login-modal" onclick="closeLoginModal(event)" class="fixed inset-0 z-50 hidden bg-black/60 flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-black text-slate-900">👤 티켓팅 랭킹 로그인</h3>
+                <button onclick="closeLoginModal()" class="text-slate-400 hover:text-slate-700 text-lg">✕</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-4 leading-relaxed">
+                닉네임을 입력하면 예매 성공 시 <strong>실시간 명예의 전당 순위</strong>와 <strong>자리 시야 제보</strong>에 내 닉네임이 표시됩니다.
+            </p>
+            <form onsubmit="submitNicknameLogin(event)" class="space-y-3">
+                <input type="text" id="nickname-input" maxlength="12" required placeholder="닉네임 입력 (예: 플로버1기)"
+                    class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-bold focus:outline-none focus:border-slate-900">
+                <label class="flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer select-none">
+                    <input type="checkbox" id="save-login-checkbox" checked class="rounded border-slate-300 text-slate-900 focus:ring-slate-900">
+                    <span>다음 접속 시에도 로그인 정보 저장</span>
+                </label>
+                <div class="flex gap-2">
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-slate-900 text-white font-black text-sm hover:bg-slate-800 transition">
+                        로그인하고 저장
+                    </button>
+                    <button type="button" onclick="logoutNickname()" class="px-3.5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+                        로그아웃
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== REAL-TIME LEADERBOARD MODAL ==================== -->
+    <div id="ranking-modal" onclick="closeRankingModal(event)" class="fixed inset-0 z-50 hidden bg-black/65 flex items-center justify-center p-4">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col max-h-[84vh]">
+            <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-black flex items-center gap-1.5">🏆 실시간 티켓팅 최단 기록 순위</h3>
+                    <p class="text-[11px] text-slate-400 mt-0.5">장충 · 인스파이어 · 올림픽 · 실시간 서버 집계</p>
+                </div>
+                <button onclick="closeRankingModal()" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+            </div>
+
+            <div class="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-1">
+                <div class="flex gap-1">
+                    <button onclick="setRankFilter('all')" id="rank-filter-all" class="px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white">전체</button>
+                    <button onclick="setRankFilter('melon')" id="rank-filter-melon" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600">멜론</button>
+                    <button onclick="setRankFilter('nol')" id="rank-filter-nol" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600">NOL</button>
+                    <button onclick="setRankFilter('coupang')" id="rank-filter-coupang" class="px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600">쿠팡</button>
+                </div>
+                <button onclick="openLoginModal()" class="text-[11px] font-bold text-indigo-600 hover:underline">닉네임 변경</button>
+            </div>
+
+            <div id="ranking-list-container" class="flex-1 overflow-y-auto divide-y divide-slate-100 p-2"></div>
+
+            <div class="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs">
+                <span class="text-slate-500">접속 계정: <strong id="ranking-current-user" class="text-slate-900">게스트</strong></span>
+                <button onclick="closeRankingModal()" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, getDoc, setDoc, deleteDoc, addDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        let db = null;
+        let auth = null;
+        let currentUserUid = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ticketing-master-hwajung';
+
+        const SEED_RANKINGS = [
+            { id: 'seed-1', nickname: '화정1열수호자', platform: 'coupang', totalTime: 4.18, reactionSpeed: 0.04, seatSummary: 'VIP A1구역 A열 7번', createdAt: Date.now() - 3600000 },
+            { id: 'seed-2', nickname: '금손플로버', platform: 'nol', totalTime: 5.42, reactionSpeed: 0.08, seatSummary: 'VIP A2구역 B열 5번', createdAt: Date.now() - 2800000 },
+            { id: 'seed-3', nickname: '포도알사냥꾼', platform: 'melon', totalTime: 6.15, reactionSpeed: 0.11, seatSummary: 'VIP B1구역 A열 6번', createdAt: Date.now() - 1900000 },
+            { id: 'seed-4', nickname: '광클장인99', platform: 'melon', totalTime: 7.03, reactionSpeed: 0.15, seatSummary: '일반 106구역 C열 8번', createdAt: Date.now() - 1200000 },
+            { id: 'seed-5', nickname: '피켓팅생존자', platform: 'nol', totalTime: 8.29, reactionSpeed: 0.21, seatSummary: '일반 105구역 D열 4번', createdAt: Date.now() - 600000 }
+        ];
+
+        const SEED_VIEW_REVIEWS = [
+            {
+                id: 'view-seed-1',
+                venue: 'jangchung',
+                venueName: '장충체육관',
+                zone: '1층 F(중앙)',
+                row: 'D열 6번',
+                rating: '정면·시야 최고',
+                comment: '단차가 꽤 있어서 앞사람 머리 걱정 덜했고 무대 전체와 돌출 무대까지 정면으로 잘 보였어요!',
+                author: '장충단골러',
+                photoData: 'https://placehold.co/600x340/1e293b/e2e8f0?text=Jangchung+1F+Center+View',
+                createdAt: Date.now() - 5400000
+            },
+            {
+                id: 'view-seed-2',
+                venue: 'inspire',
+                venueName: '인스파이어 아레나',
+                zone: '106구역',
+                row: 'E열 9번',
+                rating: '전광판·무대 양호',
+                comment: '아레나 특유의 음향과 초대형 스크린 시야가 정말 좋았습니다. 망원경 없어도 표정이 선명해요.',
+                author: '아레나직관러',
+                photoData: 'https://placehold.co/600x340/1e1b4b/c7d2fe?text=Inspire+Arena+106+View',
+                createdAt: Date.now() - 3200000
+            },
+            {
+                id: 'view-seed-3',
+                venue: 'olympic',
+                venueName: '올림픽주경기장',
+                zone: '1층 15구역',
+                row: 'G열 12번',
+                rating: '일부 무대 가림',
+                comment: '메인 무대 중앙은 잘 보이지만 양쪽 사이드 리프트 끝부분은 펜스·조명 타워에 살짝 가려집니다.',
+                author: '주경기장원정대',
+                photoData: null,
+                createdAt: Date.now() - 1500000
+            }
+        ];
+
+        window.liveRankings = [...SEED_RANKINGS];
+        window.liveViewReviews = [...SEED_VIEW_REVIEWS];
+        window.currentNickname = '';
+        window.saveLoginEnabled = true;
+        window.rankFilter = 'all';
+        window.viewVenueFilter = 'all';
+        window.pendingViewPhotoData = null;
+
+        async function loadSavedProfileFromCloud() {
+            if (!db || !currentUserUid) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUserUid, 'profile', 'user_info');
+                const snap = await getDoc(profileRef);
+                if (snap.exists()) {
+                    const data = snap.data();
+                    if (data && data.nickname) {
+                        window.currentNickname = data.nickname;
+                        window.saveLoginEnabled = data.saveLogin !== false;
+                        updateUserProfileUI();
+                    }
+                }
+            } catch (e) {
+                console.debug('Saved profile load skipped:', e);
+            }
+        }
+
+        async function syncProfileToCloud(nickname, saveLogin) {
+            if (!db || !currentUserUid) return;
+            try {
+                const profileRef = doc(db, 'artifacts', appId, 'users', currentUserUid, 'profile', 'user_info');
+                if (saveLogin && nickname) {
+                    await setDoc(profileRef, {
+                        nickname,
+                        saveLogin: true,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                } else {
+                    await deleteDoc(profileRef);
+                }
+            } catch (e) {
+                console.debug('Profile sync skipped:', e);
+            }
+        }
+
+        async function initRealtimeData() {
+            updateUserProfileUI();
+            renderRankingUI();
+            renderViewReviewsUI();
+
+            try {
+                if (typeof __firebase_config !== 'undefined') {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUserUid = cred.user.uid;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUserUid = cred.user.uid;
+                    }
+
+                    await loadSavedProfileFromCloud();
+
+                    const rankCol = collection(db, 'artifacts', appId, 'public', 'data', 'ticketing_rankings');
+                    onSnapshot(rankCol, (snapshot) => {
+                        const cloudRecords = [];
+                        snapshot.forEach((docSnap) => {
+                            cloudRecords.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        window.liveRankings = [...SEED_RANKINGS, ...cloudRecords].sort((a, b) => a.totalTime - b.totalTime);
+                        renderRankingUI();
+                    }, (err) => {
+                        console.debug('Ranking listener fallback:', err);
+                    });
+
+                    const viewCol = collection(db, 'artifacts', appId, 'public', 'data', 'seat_view_reviews');
+                    onSnapshot(viewCol, (snapshot) => {
+                        const cloudViews = [];
+                        snapshot.forEach((docSnap) => {
+                            cloudViews.push({ id: docSnap.id, ...docSnap.data() });
+                        });
+                        window.liveViewReviews = [...cloudViews, ...SEED_VIEW_REVIEWS].sort((a, b) => b.createdAt - a.createdAt);
+                        renderViewReviewsUI();
+                    }, (err) => {
+                        console.debug('View review listener fallback:', err);
+                    });
+                }
+            } catch (e) {
+                console.debug('Offline mode active');
+            }
+        }
+
+        window.submitRankingScore = async function (record) {
+            const nick = window.currentNickname || `게스트_${Math.floor(100 + Math.random() * 900)}`;
+            const entry = {
+                nickname: nick,
+                platform: record.platform,
+                totalTime: parseFloat(record.totalTime),
+                reactionSpeed: parseFloat(record.reactionSpeed),
+                seatSummary: record.seatSummary,
+                uid: currentUserUid || 'local',
+                createdAt: Date.now()
+            };
+
+            window.liveRankings = [...window.liveRankings, { id: 'local-' + Date.now(), ...entry }]
+                .sort((a, b) => a.totalTime - b.totalTime);
+            renderRankingUI();
+
+            const myRankIdx = window.liveRankings.findIndex(r => r.createdAt === entry.createdAt && r.nickname === entry.nickname);
+            const noticeEl = document.getElementById('result-rank-notice');
+            if (noticeEl) {
+                noticeEl.innerHTML = `🏆 <strong>${nick}</strong>님 실시간 전체 <strong>${myRankIdx + 1}위</strong> (${entry.totalTime.toFixed(2)}초) 달성!`;
+            }
+
+            if (db && auth?.currentUser) {
+                try {
+                    const rankCol = collection(db, 'artifacts', appId, 'public', 'data', 'ticketing_rankings');
+                    await addDoc(rankCol, entry);
+                } catch (e) {
+                    console.debug('Score save skipped:', e);
+                }
+            }
+        };
+
+        function updateUserProfileUI() {
+            const btn = document.getElementById('user-profile-btn');
+            const rankUser = document.getElementById('ranking-current-user');
+            const viewAuthorBadge = document.getElementById('view-form-author-badge');
+            if (window.currentNickname) {
+                btn.textContent = `👤 ${window.currentNickname}`;
+                btn.className = 'bg-indigo-100 text-indigo-900 px-2 py-1 rounded-lg text-[11px] font-black transition truncate max-w-[84px]';
+                if (rankUser) rankUser.textContent = window.currentNickname;
+                if (viewAuthorBadge) viewAuthorBadge.textContent = `작성자: ${window.currentNickname}`;
+            } else {
+                btn.textContent = '👤 로그인';
+                btn.className = 'bg-slate-100 hover:bg-slate-200 text-slate-800 px-2 py-1 rounded-lg text-[11px] font-bold transition truncate max-w-[74px]';
+                if (rankUser) rankUser.textContent = '게스트 (로그인 시 닉네임 표시)';
+                if (viewAuthorBadge) viewAuthorBadge.textContent = '작성자: 게스트';
+            }
+        }
+
+        window.openLoginModal = function () {
+            document.getElementById('nickname-input').value = window.currentNickname || '';
+            const cb = document.getElementById('save-login-checkbox');
+            if (cb) cb.checked = window.saveLoginEnabled !== false;
+            document.getElementById('login-modal').classList.remove('hidden');
+            setTimeout(() => document.getElementById('nickname-input').focus(), 80);
+        };
+
+        window.closeLoginModal = function (e) {
+            if (!e || e.target.id === 'login-modal') {
+                document.getElementById('login-modal').classList.add('hidden');
+            }
+        };
+
+        window.submitNicknameLogin = async function (e) {
+            e.preventDefault();
+            const val = document.getElementById('nickname-input').value.trim();
+            if (!val) return;
+            const saveCb = document.getElementById('save-login-checkbox');
+            const shouldSave = saveCb ? saveCb.checked : true;
+
+            window.currentNickname = val;
+            window.saveLoginEnabled = shouldSave;
+            updateUserProfileUI();
+            document.getElementById('login-modal').classList.add('hidden');
+
+            await syncProfileToCloud(val, shouldSave);
+            showSeatToast(shouldSave ? `👤 '${val}'님 로그인 정보가 저장되었습니다!` : `👤 '${val}'님으로 로그인되었습니다!`);
+        };
+
+        window.logoutNickname = async function () {
+            window.currentNickname = '';
+            updateUserProfileUI();
+            document.getElementById('login-modal').classList.add('hidden');
+            await syncProfileToCloud('', false);
+            showSeatToast('로그아웃되었습니다.');
+        };
+
+        window.openRankingModal = function () {
+            renderRankingUI();
+            document.getElementById('ranking-modal').classList.remove('hidden');
+        };
+
+        window.closeRankingModal = function (e) {
+            if (!e || e.target.id === 'ranking-modal') {
+                document.getElementById('ranking-modal').classList.add('hidden');
+            }
+        };
+
+        window.setRankFilter = function (filter) {
+            window.rankFilter = filter;
+            ['all', 'melon', 'nol', 'coupang'].forEach(f => {
+                const el = document.getElementById(`rank-filter-${f}`);
+                if (el) {
+                    el.className = f === filter
+                        ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white'
+                        : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200';
+                }
+            });
+            renderRankingUI();
+        };
+
+        function renderRankingUI() {
+            const sortedAll = [...window.liveRankings].sort((a, b) => a.totalTime - b.totalTime);
+            const bannerEl = document.getElementById('top-rank-banner-text');
+            if (bannerEl && sortedAll.length > 0) {
+                const top = sortedAll[0];
+                const pLabel = top.platform === 'melon' ? '멜론' : (top.platform === 'nol' ? 'NOL' : '쿠팡');
+                bannerEl.textContent = `${top.nickname} (${pLabel} · ${top.totalTime.toFixed(2)}초)`;
+            }
+
+            const filtered = window.rankFilter === 'all'
+                ? sortedAll
+                : sortedAll.filter(r => r.platform === window.rankFilter);
+
+            const container = document.getElementById('ranking-list-container');
+            if (!container) return;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">아직 등록된 기록이 없습니다. 첫 1위에 도전하세요!</div>`;
+                return;
+            }
+
+            container.innerHTML = filtered.slice(0, 30).map((r, idx) => {
+                const rank = idx + 1;
+                const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `${rank}`));
+                const badgeCls = r.platform === 'melon'
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : (r.platform === 'nol' ? 'bg-indigo-100 text-indigo-800' : 'bg-sky-100 text-sky-800');
+                const pName = r.platform === 'melon' ? '멜론' : (r.platform === 'nol' ? 'NOL' : '쿠팡');
+                const isMe = window.currentNickname && r.nickname === window.currentNickname;
+
+                return `
+                    <div class="px-3 py-2.5 flex items-center justify-between gap-2 ${isMe ? 'bg-amber-50/80 rounded-xl' : ''}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-6 text-center font-black text-sm ${rank <= 3 ? 'text-base' : 'text-slate-400 font-mono-num'} shrink-0">${medal}</span>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-black text-slate-900 truncate">${r.nickname}</span>
+                                    <span class="px-1.5 py-0.2 rounded text-[10px] font-bold ${badgeCls} shrink-0">${pName}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 truncate">${r.seatSummary || '좌석 확보'} · 반응 ${Number(r.reactionSpeed || 0).toFixed(2)}s</div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="font-mono-num text-sm font-black text-slate-900">${Number(r.totalTime).toFixed(2)}초</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==================== VENUE SEAT VIEW SHARING LOGIC ====================
+        const VENUE_NAMES_MAP = {
+            jangchung: '장충체육관',
+            inspire: '인스파이어 아레나',
+            olympic: '올림픽주경기장'
+        };
+
+        window.openViewModal = function () {
+            updateUserProfileUI();
+            const venueSelect = document.getElementById('view-input-venue');
+            if (venueSelect && typeof currentVenue !== 'undefined') {
+                venueSelect.value = currentVenue;
+            }
+            renderViewReviewsUI();
+            document.getElementById('view-modal').classList.remove('hidden');
+        };
+
+        window.closeViewModal = function (e) {
+            if (!e || e.target.id === 'view-modal') {
+                document.getElementById('view-modal').classList.add('hidden');
+            }
+        };
+
+        window.setViewVenueFilter = function (filter) {
+            window.viewVenueFilter = filter;
+            ['all', 'jangchung', 'inspire', 'olympic'].forEach(f => {
+                const el = document.getElementById(`view-filter-${f}`);
+                if (el) {
+                    el.className = f === filter
+                        ? 'px-2.5 py-1 rounded-lg text-xs font-black bg-slate-900 text-white whitespace-nowrap'
+                        : 'px-2.5 py-1 rounded-lg text-xs font-bold text-slate-600 hover:bg-slate-200 whitespace-nowrap';
+                }
+            });
+            renderViewReviewsUI();
+        };
+
+        window.handleViewPhotoSelect = function (event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                const img = new Image();
+                img.onload = function () {
+                    const maxW = 800;
+                    const scale = img.width > maxW ? maxW / img.width : 1;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                    const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                    window.pendingViewPhotoData = compressed;
+
+                    const previewImg = document.getElementById('view-photo-preview-img');
+                    const previewWrap = document.getElementById('view-photo-preview-wrap');
+                    if (previewImg && previewWrap) {
+                        previewImg.src = compressed;
+                        previewWrap.classList.remove('hidden');
+                    }
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        };
+
+        window.clearViewPhotoSelection = function () {
+            window.pendingViewPhotoData = null;
+            const fileInput = document.getElementById('view-photo-file');
+            if (fileInput) fileInput.value = '';
+            const previewWrap = document.getElementById('view-photo-preview-wrap');
+            if (previewWrap) previewWrap.classList.add('hidden');
+        };
+
+        window.submitSeatViewReview = async function (event) {
+            event.preventDefault();
+            const venue = document.getElementById('view-input-venue').value;
+            const zone = document.getElementById('view-input-zone').value.trim();
+            const row = document.getElementById('view-input-row').value.trim();
+            const rating = document.getElementById('view-input-rating').value;
+            const comment = document.getElementById('view-input-text').value.trim();
+
+            if (!zone || !row || !comment) return;
+
+            const author = window.currentNickname || `게스트_${Math.floor(100 + Math.random() * 900)}`;
+            const entry = {
+                venue,
+                venueName: VENUE_NAMES_MAP[venue] || venue,
+                zone,
+                row,
+                rating,
+                comment,
+                author,
+                photoData: window.pendingViewPhotoData || null,
+                createdAt: Date.now()
+            };
+
+            window.liveViewReviews = [{ id: 'local-view-' + Date.now(), ...entry }, ...window.liveViewReviews];
+            document.getElementById('view-input-zone').value = '';
+            document.getElementById('view-input-row').value = '';
+            document.getElementById('view-input-text').value = '';
+            window.clearViewPhotoSelection();
+            renderViewReviewsUI();
+
+            if (db && auth?.currentUser) {
+                try {
+                    const viewCol = collection(db, 'artifacts', appId, 'public', 'data', 'seat_view_reviews');
+                    await addDoc(viewCol, entry);
+                } catch (e) {
+                    console.debug('View review save skipped:', e);
+                }
+            }
+        };
+
+        function renderViewReviewsUI() {
+            const container = document.getElementById('view-reviews-container');
+            if (!container) return;
+
+            const list = window.viewVenueFilter === 'all'
+                ? window.liveViewReviews
+                : window.liveViewReviews.filter(item => item.venue === window.viewVenueFilter);
+
+            if (!list || list.length === 0) {
+                container.innerHTML = `<div class="py-8 text-center text-xs text-slate-400 bg-white rounded-xl border border-slate-200">아직 등록된 자리 시야가 없습니다. 첫 번째 시야를 올려주세요!</div>`;
+                return;
+            }
+
+            container.innerHTML = list.map(item => {
+                const badgeTone = item.rating.includes('최고') || item.rating.includes('양호')
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-900';
+                const safeCaption = `${item.venueName} · ${item.zone} ${item.row} (${item.author})`.replace(/'/g, '&#39;');
+                const imgHtml = item.photoData
+                    ? `<img src="${item.photoData}" onclick="openViewPhotoLightbox('${item.photoData.replace(/'/g, '&#39;')}', '${safeCaption}')" alt="자리 시야 사진" class="w-full max-h-48 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-95 transition">`
+                    : '';
+
+                return `
+                    <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px] font-black">${item.venueName}</span>
+                                    <span class="text-xs font-black text-slate-900">${item.zone} ${item.row}</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">작성자: <strong class="text-slate-600">${item.author}</strong></div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeTone} shrink-0">${item.rating}</span>
+                        </div>
+                        <p class="text-xs text-slate-700 leading-relaxed">${item.comment}</p>
+                        ${imgHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.openViewPhotoLightbox = function (src, caption) {
+            const img = document.getElementById('view-lightbox-img');
+            const cap = document.getElementById('view-lightbox-caption');
+            if (img) img.src = src;
+            if (cap) cap.textContent = caption || '';
+            document.getElementById('view-lightbox-modal').classList.remove('hidden');
+        };
+
+        window.closeViewPhotoLightbox = function () {
+            document.getElementById('view-lightbox-modal').classList.add('hidden');
+        };
+
+        initRealtimeData();
+    </script>
+
+    <script>
+        // ==================== BUILT-IN CONCERT POSTER GENERATOR (모든 아티스트 전용 고화질 포스터 생성기) ====================
+        function buildConcertPosterDataUrl(config) {
+            const c = document.createElement('canvas');
+            c.width = 600;
+            c.height = 800;
+            const ctx = c.getContext('2d');
+
+            const {
+                bgTop = '#090d16',
+                bgMid = '#1e1b4b',
+                bgBot = '#0f172a',
+                beamColor = 'rgba(199, 210, 254, 0.55)',
+                accentColor = '#a5b4fc',
+                memberCount = 5,
+                styleType = 'stage',
+                subHeader = '',
+                mainLine1 = '',
+                mainLine2 = '',
+                footerTour = 'WORLD TOUR IN SEOUL',
+                footerDate = '2026.01.30 - 2026.02.01'
+            } = config;
+
+            // 1. Background Gradient
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, 800);
+            bgGrad.addColorStop(0, bgTop);
+            bgGrad.addColorStop(0.5, bgMid);
+            bgGrad.addColorStop(1, bgBot);
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, 600, 800);
+
+            // 2. Concept Art Layer (Stage / Neon / Laser / Starfield)
+            if (styleType === 'laser') {
+                // Futuristic Laser Beams (aespa / Stray Kids)
+                ctx.save();
+                for (let i = -3; i <= 3; i++) {
+                    const grad = ctx.createLinearGradient(300, 120, 300 + i * 130, 720);
+                    grad.addColorStop(0, beamColor);
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(300 + i * 12, 130);
+                    ctx.lineTo(300 + i * 155 - 35, 720);
+                    ctx.lineTo(300 + i * 155 + 35, 720);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                ctx.restore();
+            } else if (styleType === 'starry') {
+                // Dreamy Starlight & Halo Ring (IVE / RESCENE / TXT)
+                for (let i = 0; i < 65; i++) {
+                    const sx = (i * 97) % 600;
+                    const sy = (i * 131) % 620;
+                    const sr = (i % 3) + 1;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.55)' : beamColor;
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.strokeStyle = accentColor;
+                ctx.lineWidth = 2.5;
+                ctx.globalAlpha = 0.45;
+                ctx.beginPath();
+                ctx.ellipse(300, 460, 210, 68, -0.14, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            } else if (styleType === 'band') {
+                // Warm Concert Spotlights & Equalizer Glow (DAY6 / SEVENTEEN / NCT WISH)
+                const spot1 = ctx.createRadialGradient(180, 420, 10, 180, 420, 240);
+                spot1.addColorStop(0, beamColor);
+                spot1.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = spot1;
+                ctx.fillRect(0, 150, 600, 520);
+
+                const spot2 = ctx.createRadialGradient(420, 420, 10, 420, 420, 240);
+                spot2.addColorStop(0, beamColor);
+                spot2.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = spot2;
+                ctx.fillRect(0, 150, 600, 520);
+            } else {
+                // Volumetric Arena Spotlight (fromis_9)
+                const beam = ctx.createRadialGradient(300, 440, 10, 300, 390, 290);
+                beam.addColorStop(0, beamColor);
+                beam.addColorStop(0.4, 'rgba(180, 205, 230, 0.25)');
+                beam.addColorStop(1, 'rgba(15, 23, 35, 0)');
+                ctx.fillStyle = beam;
+                ctx.fillRect(0, 120, 600, 560);
+            }
+
+            // 3. Stage Floor & Railing / Light Bar
+            const stageGrad = ctx.createLinearGradient(0, 610, 0, 800);
+            stageGrad.addColorStop(0, 'rgba(255,255,255,0.22)');
+            stageGrad.addColorStop(0.25, 'rgba(15,23,42,0.88)');
+            stageGrad.addColorStop(1, '#05070c');
+            ctx.fillStyle = stageGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, 632);
+            ctx.quadraticCurveTo(300, 602, 600, 632);
+            ctx.lineTo(600, 800);
+            ctx.lineTo(0, 800);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = accentColor;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(0, 632);
+            ctx.quadraticCurveTo(300, 602, 600, 632);
+            ctx.stroke();
+
+            // 4. Artist Silhouettes on Stage
+            const totalW = Math.min(420, memberCount * 56);
+            const startX = 300 - totalW / 2 + (totalW / memberCount) / 2;
+            const stepX = totalW / memberCount;
+
+            for (let idx = 0; idx < memberCount; idx++) {
+                const mx = startX + idx * stepX;
+                const hOffset = (idx % 2 === 0 ? 0 : 8);
+
+                const rim = ctx.createRadialGradient(mx, 490, 4, mx, 490, 58);
+                rim.addColorStop(0, beamColor);
+                rim.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = rim;
+                ctx.fillRect(mx - 60, 400, 120, 220);
+
+                // Outfit Silhouette
+                ctx.fillStyle = idx % 2 === 0 ? 'rgba(241,245,249,0.88)' : 'rgba(203,213,225,0.78)';
+                ctx.beginPath();
+                ctx.roundRect(mx - 15, 472 + hOffset, 30, 146 - hOffset, 10);
+                ctx.fill();
+
+                // Head
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(mx, 448 + hOffset, 13, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 5. Top Sub-Header
+            ctx.textAlign = 'center';
+            ctx.fillStyle = accentColor;
+            ctx.font = '700 17px "Noto Sans KR", sans-serif';
+            ctx.fillText(subHeader, 300, 74);
+
+            // 6. Main Concert Typography
+            ctx.shadowColor = beamColor;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 58px "Noto Sans KR", Georgia, serif';
+            ctx.fillText(mainLine1, 300, 178);
+
+            if (mainLine2) {
+                ctx.font = '800 44px "Noto Sans KR", Georgia, serif';
+                ctx.fillStyle = accentColor;
+                ctx.fillText(mainLine2, 300, 242);
+            }
+            ctx.shadowBlur = 0;
+
+            // Decorative Divider
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(110, 278);
+            ctx.lineTo(490, 278);
+            ctx.stroke();
+
+            // 7. Bottom Concert Metadata
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '800 19px "Noto Sans KR", sans-serif';
+            ctx.fillText(footerTour, 300, 728);
+            ctx.font = '600 13px "Noto Sans KR", sans-serif';
+            ctx.fillStyle = 'rgba(255,255,255,0.82)';
+            ctx.fillText(footerDate, 300, 754);
+
+            return c.toDataURL('image/jpeg', 0.9);
+        }
+
+        const POSTERS = {
+            fromis9: buildConcertPosterDataUrl({
+                bgTop: '#070a0f',
+                bgMid: '#182433',
+                bgBot: '#0f172a',
+                beamColor: 'rgba(225, 240, 255, 0.72)',
+                accentColor: '#e2e8f0',
+                memberCount: 5,
+                styleType: 'stage',
+                subHeader: '2025-26 fromis_9 WORLD TOUR ENCORE',
+                mainLine1: 'NOW TOMORROW.',
+                mainLine2: 'Encore',
+                footerTour: '2025-26 fromis_9 WORLD TOUR ENCORE',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            rescene: buildConcertPosterDataUrl({
+                bgTop: '#05192d',
+                bgMid: '#0c4a6e',
+                bgBot: '#082f49',
+                beamColor: 'rgba(125, 211, 252, 0.65)',
+                accentColor: '#7dd3fc',
+                memberCount: 5,
+                styleType: 'starry',
+                subHeader: '2025 RESCENE 1ST CONCERT',
+                mainLine1: 'SCENEDROME',
+                mainLine2: 'LIVE IN SEOUL',
+                footerTour: 'COUPANG PLAY EXCLUSIVE LIVE',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            ive: buildConcertPosterDataUrl({
+                bgTop: '#1e0933',
+                bgMid: '#4c1d95',
+                bgBot: '#1e1b4b',
+                beamColor: 'rgba(245, 208, 254, 0.68)',
+                accentColor: '#f5d0fe',
+                memberCount: 6,
+                styleType: 'starry',
+                subHeader: 'IVE THE 1ST WORLD TOUR',
+                mainLine1: 'SHOW WHAT',
+                mainLine2: 'I HAVE - ENCORE',
+                footerTour: 'IVE THE 1ST WORLD TOUR ENCORE',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            aespa: buildConcertPosterDataUrl({
+                bgTop: '#090919',
+                bgMid: '#312e81',
+                bgBot: '#0f172a',
+                beamColor: 'rgba(165, 180, 252, 0.72)',
+                accentColor: '#c7d2fe',
+                memberCount: 4,
+                styleType: 'laser',
+                subHeader: '2024-25 aespa LIVE TOUR',
+                mainLine1: 'SYNK :',
+                mainLine2: 'PARALLEL LINE',
+                footerTour: 'aespa LIVE TOUR - ENCORE',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            seventeen: buildConcertPosterDataUrl({
+                bgTop: '#190d16',
+                bgMid: '#881337',
+                bgBot: '#1e1b4b',
+                beamColor: 'rgba(253, 164, 175, 0.65)',
+                accentColor: '#fecdd3',
+                memberCount: 9,
+                styleType: 'band',
+                subHeader: 'SEVENTEEN WORLD TOUR',
+                mainLine1: 'RIGHT HERE',
+                mainLine2: 'IN SEOUL',
+                footerTour: 'SEVENTEEN [RIGHT HERE] WORLD TOUR',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            skz: buildConcertPosterDataUrl({
+                bgTop: '#140505',
+                bgMid: '#7f1d1d',
+                bgBot: '#09090b',
+                beamColor: 'rgba(254, 202, 202, 0.68)',
+                accentColor: '#fca5a5',
+                memberCount: 8,
+                styleType: 'laser',
+                subHeader: 'Stray Kids World Tour',
+                mainLine1: 'dominATE',
+                mainLine2: 'SEOUL',
+                footerTour: 'Stray Kids World Tour 〈dominATE〉',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            nctwish: buildConcertPosterDataUrl({
+                bgTop: '#04261c',
+                bgMid: '#065f46',
+                bgBot: '#064e3b',
+                beamColor: 'rgba(167, 243, 208, 0.72)',
+                accentColor: '#a7f3d0',
+                memberCount: 6,
+                styleType: 'band',
+                subHeader: '2025 NCT WISH ASIA TOUR',
+                mainLine1: 'LOG in',
+                mainLine2: 'SEOUL',
+                footerTour: '2025 NCT WISH ASIA TOUR LOG in SEOUL',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            day6: buildConcertPosterDataUrl({
+                bgTop: '#0a1428',
+                bgMid: '#1e3a8a',
+                bgBot: '#0f172a',
+                beamColor: 'rgba(147, 197, 253, 0.72)',
+                accentColor: '#bfdbfe',
+                memberCount: 4,
+                styleType: 'band',
+                subHeader: 'DAY6 3RD WORLD TOUR',
+                mainLine1: 'FOREVER',
+                mainLine2: 'YOUNG',
+                footerTour: 'DAY6 3RD WORLD TOUR 〈FOREVER YOUNG〉',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            }),
+            txt: buildConcertPosterDataUrl({
+                bgTop: '#0c1629',
+                bgMid: '#0369a1',
+                bgBot: '#1e293b',
+                beamColor: 'rgba(186, 230, 253, 0.72)',
+                accentColor: '#e0f2fe',
+                memberCount: 5,
+                styleType: 'starry',
+                subHeader: 'TOMORROW X TOGETHER WORLD TOUR',
+                mainLine1: 'ACT :',
+                mainLine2: 'PROMISE ENCORE',
+                footerTour: 'WORLD TOUR 〈ACT : PROMISE〉 ENCORE',
+                footerDate: '2026.01.30(FRI) - 2026.02.01(SUN)'
+            })
+        };
+
+        // ==================== VENUE & FAMOUS IDOL CONFIGURATIONS ====================
+        const VENUES = {
+            jangchung: {
+                id: 'jangchung',
+                name: '장충체육관',
+                autoHard: false,
+                zoneLabels: {
+                    A1: 'F1', A2: 'F2', B1: 'F3', B2: 'F4',
+                    '101': '1층 A', '102': '1층 B', '103': '1층 C', '104': '1층 D', '105': '1층 E', '106': '1층 F(중앙)',
+                    '107': '1층 G', '108': '1층 H', '109': '1층 I', '110': '1층 J', '111': '1층 K', '112': '2층 시제L', '113': '2층 시제R'
+                }
+            },
+            inspire: {
+                id: 'inspire',
+                name: '인스파이어 아레나',
+                autoHard: true,
+                zoneLabels: {
+                    A1: 'FLOOR A', A2: 'FLOOR B', B1: 'FLOOR C', B2: 'FLOOR D',
+                    '101': '101구역', '102': '102구역', '103': '103구역', '104': '104구역', '105': '105구역', '106': '106구역',
+                    '107': '107구역', '108': '108구역', '109': '109구역', '110': '110구역', '111': '111구역', '112': '301(시제)', '113': '315(시제)'
+                }
+            },
+            olympic: {
+                id: 'olympic',
+                name: '올림픽주경기장',
+                autoHard: true,
+                zoneLabels: {
+                    A1: 'G1구역', A2: 'G2구역', B1: 'G3구역', B2: 'G4구역',
+                    '101': '1층 1구역', '102': '1층 4구역', '103': '1층 7구역', '104': '1층 10구역', '105': '1층 13구역', '106': '1층 15구역',
+                    '107': '1층 18구역', '108': '1층 21구역', '109': '1층 24구역', '110': '1층 27구역', '111': '1층 30구역', '112': '3층 W(시제)', '113': '3층 E(시제)'
+                }
+            }
+        };
+
+        const FAMOUS_IDOL_SHOWS = [
+            {
+                group: 'IVE (아이브)',
+                titleMelon: 'IVE THE 1ST WORLD TOUR 〈SHOW WHAT I HAVE〉 - ENCORE',
+                titleNol: 'IVE THE 1ST WORLD TOUR 〈SHOW WHAT I HAVE〉 - ENCORE',
+                cast: 'IVE (안유진, 가을, 레이, 장원영, 리즈, 이서)',
+                poster: POSTERS.ive
+            },
+            {
+                group: 'aespa (에스파)',
+                titleMelon: '2024-25 aespa LIVE TOUR - SYNK : PARALLEL LINE - ENCORE',
+                titleNol: '2024-25 aespa LIVE TOUR - SYNK : PARALLEL LINE - ENCORE',
+                cast: 'aespa (카리나, 지젤, 윈터, 닝닝)',
+                poster: POSTERS.aespa
+            },
+            {
+                group: 'SEVENTEEN (세븐틴)',
+                titleMelon: 'SEVENTEEN [RIGHT HERE] WORLD TOUR IN GOYANG',
+                titleNol: 'SEVENTEEN [RIGHT HERE] WORLD TOUR IN GOYANG',
+                cast: 'SEVENTEEN (에스쿱스, 정한, 조슈아, 준, 호시, 원우, 우지, 디에잇, 민규, 도겸, 승관, 버논, 디노)',
+                poster: POSTERS.seventeen
+            },
+            {
+                group: 'Stray Kids (스트레이 키즈)',
+                titleMelon: 'Stray Kids World Tour 〈dominATE SEOUL〉',
+                titleNol: 'Stray Kids World Tour 〈dominATE SEOUL〉',
+                cast: 'Stray Kids (방찬, 리노, 창빈, 현진, 한, 필릭스, 승민, 아이엔)',
+                poster: POSTERS.skz
+            },
+            {
+                group: 'NCT WISH',
+                titleMelon: '2025 NCT WISH ASIA TOUR LOG in SEOUL',
+                titleNol: '2025 NCT WISH ASIA TOUR LOG in SEOUL',
+                cast: 'NCT WISH (시온, 리쿠, 유우시, 재희, 료, 사쿠야)',
+                poster: POSTERS.nctwish
+            },
+            {
+                group: 'DAY6 (데이식스)',
+                titleMelon: 'DAY6 3RD WORLD TOUR 〈FOREVER YOUNG〉',
+                titleNol: 'DAY6 3RD WORLD TOUR 〈FOREVER YOUNG〉',
+                cast: 'DAY6 (성진, Young K, 원필, 도운)',
+                poster: POSTERS.day6
+            },
+            {
+                group: 'TOMORROW X TOGETHER',
+                titleMelon: 'TOMORROW X TOGETHER WORLD TOUR 〈ACT : PROMISE〉 ENCORE IN SEOUL',
+                titleNol: 'TOMORROW X TOGETHER WORLD TOUR 〈ACT : PROMISE〉 ENCORE IN SEOUL',
+                cast: 'TOMORROW X TOGETHER (수빈, 연준, 범규, 태현, 휴닝카이)',
+                poster: POSTERS.txt
+            }
+        ];
+
+        const HWAJUNG_ZONES = [
+            { id: 'A1', name: '플로어 A1구역', gradeId: 'VIP', mx: 41, my: 27 },
+            { id: 'A2', name: '플로어 A2구역', gradeId: 'VIP', mx: 59, my: 27 },
+            { id: 'B1', name: '플로어 B1구역', gradeId: 'VIP', mx: 41, my: 42 },
+            { id: 'B2', name: '플로어 B2구역', gradeId: 'VIP', mx: 59, my: 42 },
+            { id: '101', name: '1층 101구역', gradeId: 'GEN', mx: 20, my: 28 },
+            { id: '102', name: '1층 102구역', gradeId: 'GEN', mx: 20, my: 42 },
+            { id: '103', name: '1층 103구역', gradeId: 'GEN', mx: 22, my: 55 },
+            { id: '104', name: '1층 104구역', gradeId: 'GEN', mx: 28, my: 66 },
+            { id: '105', name: '1층 105구역', gradeId: 'GEN', mx: 39, my: 72 },
+            { id: '106', name: '1층 106구역 (중앙)', gradeId: 'GEN', mx: 50, my: 74 },
+            { id: '107', name: '1층 107구역', gradeId: 'GEN', mx: 61, my: 72 },
+            { id: '108', name: '1층 108구역', gradeId: 'GEN', mx: 72, my: 66 },
+            { id: '109', name: '1층 109구역', gradeId: 'GEN', mx: 78, my: 55 },
+            { id: '110', name: '1층 110구역', gradeId: 'GEN', mx: 80, my: 42 },
+            { id: '111', name: '1층 111구역', gradeId: 'GEN', mx: 80, my: 28 },
+            { id: '112', name: '112구역 (시야제한석)', gradeId: 'RES', mx: 20, my: 14 },
+            { id: '113', name: '113구역 (시야제한석)', gradeId: 'RES', mx: 80, my: 14 }
+        ];
+
+        const PLATFORMS = {
+            melon: {
+                name: 'MELON TICKET',
+                primary: '#00CD3C',
+                title: '2025-26 fromis_9 WORLD TOUR ENCORE [NOW TOMORROW.]',
+                metaSub: '콘서트  |  9세 이상',
+                venue: '장충체육관 ›',
+                dateRange: '2026.01.30 - 2026.02.01',
+                runtime: '120분',
+                scheduleText: '2026년 1월 30일(금) ~ 2월 1일(일)\n금 오후 7시 30분 / 토 오후 6시 / 일 오후 4시',
+                rounds: [
+                    '2026.01.30(금) 19시 30분',
+                    '2026.01.31(토) 18시 00분',
+                    '2026.02.01(일) 16시 00분'
+                ],
+                poster: POSTERS.fromis9,
+                tip: '멜론티켓(프로미스나인 전용): [예매하기] → 회차 선택 바텀시트 → 대기열 → 6자리 인증예매 보안문자 → 구역 선택 → A~R열 좌석 클릭!',
+                queueNote: '멜론티켓 NetFUNNEL 대기열 작동 중...',
+                hasCaptcha: true,
+                captchaLen: 6,
+                delivery1: '스마트티켓 (멜론티켓 앱)',
+                grades: [
+                    { id: 'VIP', name: 'VIP석', price: 198000, color: '#b59e84' },
+                    { id: 'GEN', name: '일반석', price: 154000, color: '#8b7ef8' },
+                    { id: 'RES', name: '시야제한석', price: 154000, color: '#f472b6' }
+                ],
+                payments: [
+                    { id: 'kakao', name: '카카오페이 (원클릭)', tag: '추천' },
+                    { id: 'card', name: '신용/체크카드', tag: '' },
+                    { id: 'bank', name: '무통장입금', tag: '' }
+                ]
+            },
+            nol: {
+                name: 'NOL TICKET',
+                primary: '#4154FF',
+                title: 'IVE THE 1ST WORLD TOUR 〈SHOW WHAT I HAVE〉 - ENCORE',
+                metaSub: '콘서트  |  9세 이상',
+                venue: '장충체육관 ›',
+                dateRange: '2026.01.30 - 2026.02.01',
+                runtime: '120분',
+                scheduleText: '2026년 1월 30일(금) ~ 2월 1일(일)\n금 오후 7시 30분 / 토 오후 6시 / 일 오후 4시',
+                rounds: [
+                    '2026.01.30(금) 7:30 PM',
+                    '2026.01.31(토) 6:00 PM',
+                    '2026.02.01(일) 4:00 PM'
+                ],
+                poster: POSTERS.ive,
+                tip: 'NOL 티켓(인기 아이돌 랜덤): 탭 전환 시 유명 아이돌의 실제 투어 콘서트가 랜덤 배정됩니다. 캘린더 날짜 선택 후 구역 터치 → 확대된 원형 좌석(동그라미) 클릭!',
+                queueNote: 'NOL 티켓 클라우드 대기열 처리 중...',
+                hasCaptcha: true,
+                captchaLen: 6,
+                delivery1: 'NOL 모바일 티켓',
+                grades: [
+                    { id: 'VIP', name: 'VIP석', price: 198000, color: '#8b5cf6' },
+                    { id: 'GEN', name: '일반석', price: 154000, color: '#65a30d' },
+                    { id: 'RES', name: '시야제한석', price: 154000, color: '#f472b6' }
+                ],
+                payments: [
+                    { id: 'nolpay', name: 'NOL 페이 (초간편결제)', tag: '최고속' },
+                    { id: 'card', name: '신용/체크카드', tag: '' },
+                    { id: 'toss', name: '토스페이', tag: '' }
+                ]
+            },
+            coupang: {
+                name: 'COUPANG PLAY',
+                primary: '#00A8E8',
+                title: '2025 RESCENE 1ST CONCERT 〈SCENEDROME〉',
+                metaSub: '콘서트  |  와우회원 전용',
+                venue: '장충체육관 ›',
+                dateRange: '2026.01.30 - 2026.02.01',
+                runtime: '120분',
+                scheduleText: '2026년 1월 30일(금) ~ 2월 1일(일)\n금 오후 7시 30분 / 토 오후 6시 / 일 오후 4시',
+                rounds: [
+                    '2026.01.30(금) 19시 30분',
+                    '2026.01.31(토) 18시 00분',
+                    '2026.02.01(일) 16시 00분'
+                ],
+                poster: POSTERS.rescene,
+                tip: '쿠팡플레이(리센느 전용): 별도 보안문자 없이 대기열 통과 즉시 구역 배치도로 진입하며 쿠페이 원터치로 결제합니다.',
+                queueNote: '쿠팡플레이 와우회원 대기열 확인 중...',
+                hasCaptcha: false,
+                captchaLen: 0,
+                delivery1: '스마트티켓 (쿠팡플레이 앱)',
+                grades: [
+                    { id: 'VIP', name: 'VIP석', price: 198000, color: '#b59e84' },
+                    { id: 'GEN', name: '일반석', price: 154000, color: '#00A8E8' },
+                    { id: 'RES', name: '시야제한석', price: 154000, color: '#f472b6' }
+                ],
+                payments: [
+                    { id: 'coupay', name: '쿠페이 (Coupay 원터치)', tag: '원터치' },
+                    { id: 'card', name: '신용/체크카드', tag: '' }
+                ]
+            }
+        };
+
+        function pickRandomIdolForPlatform(platformKey) {
+            if (platformKey !== 'nol') {
+                currentIdolShow = null;
+                return;
+            }
+            const prevTitle = currentIdolShow ? currentIdolShow.titleNol : '';
+            const pool = FAMOUS_IDOL_SHOWS.filter(s => s.titleNol !== prevTitle);
+            const chosen = pool[Math.floor(Math.random() * pool.length)] || FAMOUS_IDOL_SHOWS[0];
+            currentIdolShow = chosen;
+            PLATFORMS[platformKey].title = chosen.titleNol;
+            PLATFORMS[platformKey].poster = chosen.poster;
+        }
+
+        // ==================== CORE STATE ====================
+        let currentPlatform = 'nol';
+        let currentVenue = 'jangchung';
+        let currentDifficulty = 'normal';
+        let currentIdolShow = null;
+
+        let countdownRemaining = 5.00;
+        let isOpen = false;
+        let openTimestamp = null;
+        let lastFrameTime = null;
+
+        let selectedRoundIndex = 0;
+        let selectedGradeId = null;
+        let selectedZoneId = null;
+        let selectedSeats = [];
+        let zoneSeatMaps = {};
+        let captchaCode = '';
+        let captchaPassed = false;
+        let bookingStartTime = null;
+        let captchaStartTime = null;
+        let captchaDuration = 0;
+        let reactionSpeed = 0;
+
+        let queueTimer = null;
+        let botTimer = null;
+        let paymentTimer = null;
+        let nolHoldTimer = null;
+        let nolCalMonth = 1;
+        let nolCalDay = 30;
+        let nolCalMode = 'select';
+
+        const ROW_LETTERS = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R'];
+        const COLS_PER_ROW = 12;
+
+        // ==================== INITIALIZATION & CLOCK ====================
+        window.onload = function () {
+            pickRandomIdolForPlatform('nol');
+            initAllZoneSeats();
+            switchPlatform('nol');
+            resetCountdown(5);
+            requestAnimationFrame(updateClockLoop);
+        };
+
+        function updateClockLoop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = (timestamp - lastFrameTime) / 1000;
+            lastFrameTime = timestamp;
+
+            if (!isOpen) {
+                countdownRemaining = Math.max(0, countdownRemaining - dt);
+                const totalSeconds = 19 * 3600 + 59 * 60 + (60 - countdownRemaining);
+                const hh = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+                const mm = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+                const ss = (totalSeconds % 60).toFixed(2).padStart(5, '0');
+                document.getElementById('server-clock').textContent = `${hh}:${mm}:${ss}`;
+
+                const secStr = countdownRemaining.toFixed(2).padStart(5, '0');
+                document.getElementById('countdown-label').textContent = `00:${secStr}`;
+                const nolWaitCd = document.getElementById('nol-wait-countdown');
+                if (nolWaitCd) nolWaitCd.textContent = `00:${secStr}`;
+                const cpCd = document.getElementById('coupang-sheet-countdown');
+                if (cpCd) cpCd.textContent = `00:${String(Math.ceil(countdownRemaining)).padStart(2, '0')}`;
+
+                if (countdownRemaining <= 0) {
+                    isOpen = true;
+                    openTimestamp = performance.now();
+                    document.getElementById('server-clock').textContent = '20:00:00.00';
+                    updateBookingButtonState();
+                }
+            } else {
+                const elapsedAfterOpen = (performance.now() - openTimestamp) / 1000;
+                const totalSeconds = 20 * 3600 + elapsedAfterOpen;
+                const hh = String(Math.floor(totalSeconds / 3600) % 24).padStart(2, '0');
+                const mm = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+                const ss = (totalSeconds % 60).toFixed(2).padStart(5, '0');
+                document.getElementById('server-clock').textContent = `${hh}:${mm}:${ss}`;
+
+                const modal = document.getElementById('ticketing-modal');
+                if (modal && !modal.classList.contains('hidden') && bookingStartTime) {
+                    const el = (performance.now() - bookingStartTime) / 1000;
+                    document.getElementById('elapsed-timer').textContent = `${el.toFixed(2)}s`;
+                }
+            }
+
+            requestAnimationFrame(updateClockLoop);
+        }
+
+        function resetCountdown(sec = 5) {
+            isOpen = false;
+            openTimestamp = null;
+            countdownRemaining = sec;
+            lastFrameTime = performance.now();
+            updateBookingButtonState();
+        }
+
+        function updateBookingButtonState() {
+            const p = PLATFORMS[currentPlatform];
+            const btn = document.getElementById('main-book-btn');
+            const nolWaitBtn = document.getElementById('nol-wait-action-btn');
+            const cpSubmitBtn = document.getElementById('coupang-sheet-submit-btn');
+
+            if (isOpen) {
+                btn.style.backgroundColor = p.primary;
+                btn.className = 'flex-1 py-3.5 rounded-xl font-black text-sm sm:text-base text-white shadow-lg transition flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]';
+                btn.innerHTML = currentPlatform === 'coupang' ? '<span>티켓 예매하기</span>' : '<span>예매하기</span>';
+
+                if (nolWaitBtn) {
+                    nolWaitBtn.disabled = false;
+                    nolWaitBtn.className = 'w-full py-3.5 rounded-xl bg-[#4154FF] text-white font-black text-sm shadow-lg transition cursor-pointer';
+                    nolWaitBtn.textContent = '예매하기';
+                }
+                if (cpSubmitBtn) {
+                    cpSubmitBtn.disabled = false;
+                    cpSubmitBtn.className = 'w-full py-3.5 rounded-xl font-black text-sm bg-[#00A8E8] text-white shadow-md transition cursor-pointer';
+                }
+            } else {
+                btn.style.backgroundColor = '';
+                btn.className = 'flex-1 py-3.5 rounded-xl font-black text-sm sm:text-base bg-slate-200 text-slate-500 transition flex items-center justify-center gap-2';
+                btn.innerHTML = `<span>예매 오픈까지</span><span id="countdown-label" class="font-mono-num">00:${countdownRemaining.toFixed(2).padStart(5, '0')}</span>`;
+
+                if (nolWaitBtn) {
+                    nolWaitBtn.disabled = true;
+                    nolWaitBtn.className = 'w-full py-3.5 rounded-xl bg-slate-200 text-slate-400 font-black text-sm transition';
+                }
+                if (cpSubmitBtn) {
+                    cpSubmitBtn.disabled = true;
+                    cpSubmitBtn.className = 'w-full py-3.5 rounded-xl font-black text-sm bg-slate-200 text-slate-400 transition';
+                }
+            }
+        }
+
+        // ==================== PLATFORM, VENUE & DIFFICULTY ====================
+        function switchPlatform(platformKey) {
+            currentPlatform = platformKey;
+            pickRandomIdolForPlatform(platformKey);
+            const p = PLATFORMS[platformKey];
+            const v = VENUES[currentVenue];
+
+            ['melon', 'nol', 'coupang'].forEach(k => {
+                const tab = document.getElementById(`tab-${k}`);
+                if (k === platformKey) {
+                    tab.style.backgroundColor = PLATFORMS[k].primary;
+                    tab.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all text-white shadow-sm';
+                } else {
+                    tab.style.backgroundColor = '';
+                    tab.className = 'px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-all text-slate-600 hover:bg-slate-200/70';
+                }
+            });
+
+            const heroMelon = document.getElementById('hero-melon-style');
+            const heroNol = document.getElementById('hero-nol-style');
+            const pills = document.getElementById('melon-action-pills');
+            const stickyTabs = document.getElementById('melon-sticky-tabs');
+
+            if (platformKey === 'nol') {
+                heroMelon.classList.add('hidden');
+                pills.classList.add('hidden');
+                stickyTabs.classList.add('hidden');
+                heroNol.classList.remove('hidden');
+                document.getElementById('nol-event-poster').src = p.poster;
+                document.getElementById('nol-event-title').textContent = p.title;
+            } else {
+                heroNol.classList.add('hidden');
+                heroMelon.classList.remove('hidden');
+                pills.classList.remove('hidden');
+                stickyTabs.classList.remove('hidden');
+
+                document.getElementById('app-top-logo').textContent = p.name;
+                document.getElementById('event-poster').src = p.poster;
+                document.getElementById('hero-blur-bg').style.backgroundImage = `url('${p.poster}')`;
+                document.getElementById('event-title').textContent = p.title;
+                document.getElementById('event-meta-sub').textContent = p.metaSub;
+
+                const exBadge = document.getElementById('badge-exclusive');
+                const authBadge = document.getElementById('badge-auth');
+                const extraBadge = document.getElementById('badge-extra');
+                const authPill = document.getElementById('auth-guide-pill');
+                const activeTab = document.getElementById('detail-tab-active');
+                const discBadge = document.getElementById('discount-badge');
+
+                exBadge.style.backgroundColor = p.primary;
+                activeTab.style.color = p.primary;
+                activeTab.style.borderColor = p.primary;
+                discBadge.style.color = p.primary;
+                discBadge.style.borderColor = p.primary;
+
+                if (platformKey === 'coupang') {
+                    authBadge.classList.add('hidden');
+                    authPill.classList.add('hidden');
+                    extraBadge.classList.remove('hidden');
+                } else {
+                    authBadge.classList.remove('hidden');
+                    authPill.classList.remove('hidden');
+                    extraBadge.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('event-venue').textContent = `${v.name} ›`;
+            document.getElementById('event-date-range').textContent = p.dateRange;
+            document.getElementById('event-runtime').textContent = p.runtime;
+            document.getElementById('detail-schedule-text').innerHTML = p.scheduleText.replace('\n', '<br>');
+            document.getElementById('platform-tip-text').textContent = p.tip;
+
+            const priceGrid = document.getElementById('event-prices-grid');
+            priceGrid.innerHTML = p.grades.map(g => `
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-sm shrink-0" style="background-color:${g.color}"></span>
+                        <span class="text-slate-700 font-medium">${g.name}</span>
+                    </div>
+                    <span class="font-mono-num font-bold text-slate-900">${g.price.toLocaleString()}원</span>
+                </div>
+            `).join('');
+
+            updateBookingButtonState();
+            updateZoneSvgLabels();
+        }
+
+        function changeVenue() {
+            currentVenue = document.getElementById('venue-select').value;
+            const v = VENUES[currentVenue];
+            document.getElementById('event-venue').textContent = `${v.name} ›`;
+            document.getElementById('zonemap-helper-text').textContent = `※ ${v.name} 배치도입니다. 구역 클릭 시 상세 좌석도로 이동합니다.`;
+
+            if (v.autoHard) {
+                currentDifficulty = 'hard';
+                document.getElementById('difficulty-select').value = 'hard';
+                showSeatToast(`🔥 ${v.name} 선택: 자동으로 난이도 [상]이 적용되었습니다!`);
+            }
+            updateZoneSvgLabels();
+            initAllZoneSeats();
+        }
+
+        function changeDifficulty() {
+            currentDifficulty = document.getElementById('difficulty-select').value;
+            initAllZoneSeats();
+        }
+
+        function updateZoneSvgLabels() {
+            const labels = VENUES[currentVenue].zoneLabels;
+            Object.keys(labels).forEach(zId => {
+                const poly = document.getElementById(`svg-zone-${zId}`);
+                if (poly && poly.nextElementSibling && poly.nextElementSibling.tagName === 'text') {
+                    poly.nextElementSibling.textContent = labels[zId];
+                }
+            });
+        }
+
+        // ==================== BOOKING ENTRY & ROUND SHEETS ====================
+        function handleMainBookClick() {
+            if (currentPlatform === 'coupang') {
+                openCoupangTicketSheet();
+                return;
+            }
+            if (!isOpen) {
+                if (currentPlatform === 'nol') {
+                    document.getElementById('nol-wait-modal').classList.remove('hidden');
+                } else {
+                    showSeatToast('⏰ 아직 예매 오픈 시간(20:00:00) 전입니다!');
+                }
+                return;
+            }
+            reactionSpeed = (performance.now() - openTimestamp) / 1000;
+            bookingStartTime = performance.now();
+
+            if (currentPlatform === 'nol') {
+                openNolCalendarSheet('select');
+            } else {
+                openMelonRoundSheet();
+            }
+        }
+
+        function closeNolWaitModal() {
+            document.getElementById('nol-wait-modal').classList.add('hidden');
+        }
+
+        function proceedFromNolWait() {
+            if (!isOpen) return;
+            closeNolWaitModal();
+            reactionSpeed = (performance.now() - openTimestamp) / 1000;
+            bookingStartTime = performance.now();
+            openNolCalendarSheet('select');
+        }
+
+        function openMelonRoundSheet() {
+            const p = PLATFORMS.melon;
+            document.getElementById('sheet-nol-calendar-container').classList.add('hidden');
+            document.getElementById('sheet-standard-container').classList.remove('hidden');
+            document.getElementById('round-sheet-title').textContent = '회차를 선택해주세요';
+            document.getElementById('coupang-sheet-countdown-wrap').classList.add('hidden');
+            document.getElementById('coupang-sheet-footer').classList.add('hidden');
+
+            const list = document.getElementById('round-options-list');
+            list.innerHTML = p.rounds.map((r, idx) => `
+                <button onclick="selectRoundAndStartQueue(${idx})"
+                    class="w-full text-left px-4 py-4 bg-white hover:bg-emerald-50/60 border border-slate-200 rounded-xl font-bold text-sm text-slate-900 flex items-center justify-between transition">
+                    <span>${r}</span>
+                    <span class="text-xs font-black text-[#00CD3C]">예매가능 ›</span>
+                </button>
+            `).join('');
+
+            document.getElementById('round-sheet-backdrop').classList.remove('hidden');
+        }
+
+        function openCoupangTicketSheet() {
+            const p = PLATFORMS.coupang;
+            const v = VENUES[currentVenue];
+            document.getElementById('sheet-nol-calendar-container').classList.add('hidden');
+            document.getElementById('sheet-standard-container').classList.remove('hidden');
+            document.getElementById('round-sheet-title').textContent = '티켓 선택';
+            document.getElementById('coupang-sheet-countdown-wrap').classList.toggle('hidden', isOpen);
+            document.getElementById('coupang-sheet-footer').classList.remove('hidden');
+
+            const list = document.getElementById('round-options-list');
+            list.innerHTML = p.rounds.map((r, idx) => `
+                <div onclick="selectCoupangRoundCard(${idx})" id="cp-round-card-${idx}"
+                    class="p-4 bg-white border ${idx === selectedRoundIndex ? 'border-[#00A8E8] ring-1 ring-[#00A8E8]' : 'border-slate-200'} rounded-xl flex items-center justify-between cursor-pointer transition">
+                    <div>
+                        <div class="text-sm font-black text-slate-900">${r}</div>
+                        <div class="text-xs text-slate-500 mt-0.5">전석 지정석 · ${v.name}</div>
+                    </div>
+                    <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black ${idx === selectedRoundIndex ? 'bg-[#00A8E8] text-white' : 'bg-slate-200 text-white'}">✓</span>
+                </div>
+            `).join('');
+
+            updateBookingButtonState();
+            document.getElementById('round-sheet-backdrop').classList.remove('hidden');
+        }
+
+        function selectCoupangRoundCard(idx) {
+            selectedRoundIndex = idx;
+            openCoupangTicketSheet();
+        }
+
+        function submitCoupangTicketSheet() {
+            if (!isOpen) return;
+            reactionSpeed = (performance.now() - openTimestamp) / 1000;
+            bookingStartTime = performance.now();
+            selectRoundAndStartQueue(selectedRoundIndex);
+        }
+
+        // ==================== NOL CALENDAR SHEET ====================
+        function openNolCalendarSheet(mode = 'select') {
+            nolCalMode = mode;
+            document.getElementById('sheet-standard-container').classList.add('hidden');
+            document.getElementById('sheet-nol-calendar-container').classList.remove('hidden');
+            document.getElementById('nol-cal-confirm-btn').textContent = mode === 'change' ? '변경하기' : '선택하기';
+
+            const castEl = document.getElementById('nol-cal-cast-text');
+            castEl.textContent = currentIdolShow ? currentIdolShow.cast : '출연진 정보';
+
+            renderNolCalendar();
+            document.getElementById('round-sheet-backdrop').classList.remove('hidden');
+        }
+
+        function changeNolCalendarMonth(delta) {
+            nolCalMonth = nolCalMonth === 1 ? 2 : 1;
+            nolCalDay = nolCalMonth === 1 ? 30 : 1;
+            renderNolCalendar();
+        }
+
+        function renderNolCalendar() {
+            document.getElementById('nol-cal-month-label').textContent = nolCalMonth === 1 ? '2026.01' : '2026.02';
+            const grid = document.getElementById('nol-cal-days-grid');
+
+            const startOffset = nolCalMonth === 1 ? 4 : 0;
+            const daysInMonth = nolCalMonth === 1 ? 31 : 28;
+            const activeDays = nolCalMonth === 1 ? [30, 31] : [1];
+
+            let html = '';
+            for (let i = 0; i < startOffset; i++) {
+                html += `<div></div>`;
+            }
+            for (let d = 1; d <= daysInMonth; d++) {
+                const isSun = (startOffset + d - 1) % 7 === 0;
+                const isActive = activeDays.includes(d);
+                const isSelected = isActive && nolCalDay === d;
+
+                if (isSelected) {
+                    html += `<div class="flex items-center justify-center py-0.5">
+                        <button onclick="pickNolCalDate(${d})" class="w-8 h-8 rounded-full bg-[#4154FF] text-white font-black shadow-sm">${d}</button>
+                    </div>`;
+                } else if (isActive) {
+                    html += `<div class="flex items-center justify-center py-0.5">
+                        <button onclick="pickNolCalDate(${d})" class="w-8 h-8 rounded-full hover:bg-indigo-50 ${isSun ? 'text-rose-500' : 'text-slate-900'} font-black">${d}</button>
+                    </div>`;
+                } else {
+                    html += `<div class="flex items-center justify-center py-0.5">
+                        <span class="w-8 h-8 flex items-center justify-center ${isSun ? 'text-rose-200' : 'text-slate-300'} font-medium">${d}</span>
+                    </div>`;
+                }
+            }
+            grid.innerHTML = html;
+
+            let timeStr = '7:30 PM';
+            if (nolCalMonth === 1 && nolCalDay === 31) timeStr = '6:00 PM';
+            if (nolCalMonth === 2 && nolCalDay === 1) timeStr = '4:00 PM';
+            document.getElementById('nol-cal-session-time').textContent = timeStr;
+
+            const factor = currentDifficulty === 'hard' ? 0.35 : (currentDifficulty === 'normal' ? 0.7 : 1);
+            document.getElementById('nol-cal-session-seats').innerHTML = `
+                <span>VIP석 <strong class="font-black text-slate-900">${Math.max(3, Math.floor(48 * factor))}</strong></span>
+                <span class="text-slate-300">|</span>
+                <span>일반석 <strong class="font-black text-slate-900">${Math.max(12, Math.floor(132 * factor))}</strong></span>
+                <span class="text-slate-300">|</span>
+                <span>시야제한석 <strong class="font-black text-slate-900">${Math.max(4, Math.floor(24 * factor))}</strong></span>
+            `;
+        }
+
+        function pickNolCalDate(day) {
+            nolCalDay = day;
+            renderNolCalendar();
+        }
+
+        function confirmNolCalendarSelection() {
+            if (nolCalMonth === 1 && nolCalDay === 30) selectedRoundIndex = 0;
+            else if (nolCalMonth === 1 && nolCalDay === 31) selectedRoundIndex = 1;
+            else selectedRoundIndex = 2;
+
+            if (nolCalMode === 'change') {
+                closeRoundBottomSheet();
+                const roundText = PLATFORMS.nol.rounds[selectedRoundIndex];
+                document.getElementById('nol-selected-round-text').textContent = roundText;
+                initAllZoneSeats();
+                showSeatToast(`📅 회차가 변경되었습니다: ${roundText}`);
+            } else {
+                selectRoundAndStartQueue(selectedRoundIndex);
+            }
+        }
+
+        function closeRoundBottomSheet(e) {
+            if (!e || e.target.id === 'round-sheet-backdrop') {
+                document.getElementById('round-sheet-backdrop').classList.add('hidden');
+            }
+        }
+
+        function changeRoundFromModal() {
+            if (currentPlatform === 'nol') {
+                openNolCalendarSheet('change');
+            } else {
+                openMelonRoundSheet();
+            }
+        }
+
+        // ==================== VIRTUAL QUEUE ENGINE ====================
+        function selectRoundAndStartQueue(roundIdx) {
+            selectedRoundIndex = roundIdx;
+            closeRoundBottomSheet();
+
+            const p = PLATFORMS[currentPlatform];
+            const roundStr = p.rounds[roundIdx];
+
+            document.getElementById('modal-event-title').textContent = p.title;
+            document.getElementById('modal-selected-round-text').textContent = roundStr;
+            document.getElementById('nol-modal-subtitle').textContent = p.title;
+            document.getElementById('nol-selected-round-text').textContent = roundStr;
+            document.getElementById('queue-event-title').textContent = p.title;
+            document.getElementById('nol-queue-event-title').textContent = `${p.title} - ${roundStr}`;
+
+            document.getElementById('ticketing-modal').classList.remove('hidden');
+            showModalScreen('screen-queue');
+
+            const hMelon = document.getElementById('modal-header-melon');
+            const hNol = document.getElementById('modal-header-nol');
+            const dBar = document.getElementById('modal-date-bar');
+
+            const qMelon = document.getElementById('queue-ui-melon');
+            const qNol = document.getElementById('queue-ui-nol');
+
+            if (currentPlatform === 'melon') {
+                hMelon.classList.remove('hidden');
+                dBar.classList.remove('hidden');
+                hNol.classList.add('hidden');
+                qMelon.classList.remove('hidden');
+                qNol.classList.add('hidden');
+            } else {
+                hMelon.classList.add('hidden');
+                dBar.classList.add('hidden');
+                hNol.classList.remove('hidden');
+                qMelon.classList.add('hidden');
+                qNol.classList.remove('hidden');
+
+                const isCoupang = currentPlatform === 'coupang';
+                document.getElementById('coupang-queue-exit-row').classList.toggle('hidden', !isCoupang);
+                document.getElementById('coupang-queue-promo-banner').classList.toggle('hidden', !isCoupang);
+                document.getElementById('nol-queue-warning-box').classList.toggle('hidden', isCoupang);
+                document.getElementById('nol-queue-right-icon').classList.toggle('hidden', isCoupang);
+
+                const accentColor = isCoupang ? '#0073E6' : '#4154FF';
+                document.getElementById('nol-queue-accent-text').style.color = accentColor;
+                document.getElementById('nol-queue-circle-dot').style.backgroundColor = accentColor;
+            }
+
+            const diffMult = currentDifficulty === 'hard' ? 2.4 : (currentDifficulty === 'normal' ? 1.2 : 0.45);
+            const reactionPenalty = Math.min(8000, Math.floor(reactionSpeed * 2200));
+            let initialQueue = Math.max(120, Math.floor((650 + reactionPenalty) * diffMult));
+            let currentQueue = initialQueue;
+            let behindQueue = Math.floor(initialQueue * 0.65) + 120;
+
+            clearInterval(queueTimer);
+            const updateQueueDom = () => {
+                const pct = Math.min(100, Math.max(8, Math.round(((initialQueue - currentQueue) / initialQueue) * 100)));
+                if (currentPlatform === 'melon') {
+                    document.getElementById('queue-number').textContent = currentQueue.toLocaleString();
+                    document.getElementById('queue-behind-number').textContent = behindQueue.toLocaleString();
+                    document.getElementById('queue-eta').textContent = `${Math.max(1, Math.ceil(currentQueue / 550))}초`;
+                    document.getElementById('queue-step-line').style.width = `${Math.min(48, 16 + pct * 0.32)}%`;
+                } else {
+                    document.getElementById('nol-queue-number').textContent = currentQueue.toLocaleString();
+                    document.getElementById('nol-queue-total-waiting').textContent = `${(currentQueue + behindQueue).toLocaleString()}명`;
+                    document.getElementById('nol-queue-bar-fill').style.width = `${pct}%`;
+                }
+            };
+
+            updateQueueDom();
+            queueTimer = setInterval(() => {
+                const stepDrop = Math.max(95, Math.floor(initialQueue / (currentDifficulty === 'hard' ? 9 : 6)) + Math.floor(Math.random() * 140));
+                currentQueue = Math.max(0, currentQueue - stepDrop);
+                behindQueue += Math.floor(Math.random() * 180) + 40;
+                updateQueueDom();
+
+                if (currentQueue <= 0) {
+                    clearInterval(queueTimer);
+                    enterZoneMapStage();
+                }
+            }, 340);
+        }
+
+        // ==================== ZONE MAP & CAPTCHA ====================
+        function enterZoneMapStage() {
+            const p = PLATFORMS[currentPlatform];
+            selectedGradeId = null;
+            selectedZoneId = null;
+            selectedSeats = [];
+            captchaPassed = !p.hasCaptcha;
+
+            showModalScreen('screen-zonemap');
+
+            const isNol = currentPlatform === 'nol';
+            document.getElementById('nol-zonemap-footer').classList.toggle('hidden', !isNol);
+            document.getElementById('melon-split-panel').classList.toggle('hidden', isNol);
+            document.getElementById('melon-zonemap-footer').classList.toggle('hidden', isNol);
+            document.getElementById('melon-zoom-controls').classList.toggle('hidden', isNol);
+
+            if (isNol) {
+                startNolHoldTimer();
+            } else {
+                renderSplitGradeList();
+                document.getElementById('split-zone-list').innerHTML = `
+                    <div class="h-full flex items-center justify-center text-xs text-slate-400 text-center">
+                        등급을 먼저 선택해 주세요.
+                    </div>`;
+                updateGotoSeatGridBtn();
+            }
+
+            const captchaOverlay = document.getElementById('captcha-overlay');
+            if (p.hasCaptcha) {
+                captchaOverlay.classList.remove('hidden');
+                const titleEl = document.getElementById('captcha-title');
+                const btnEl = document.getElementById('captcha-submit-btn');
+                titleEl.style.color = p.primary;
+                btnEl.style.backgroundColor = p.primary;
+                generateCaptcha();
+                captchaStartTime = performance.now();
+            } else {
+                captchaOverlay.classList.add('hidden');
+                captchaDuration = 0;
+            }
+
+            startBotSeatCompetition();
+        }
+
+        function startNolHoldTimer() {
+            clearInterval(nolHoldTimer);
+            let sec = 599;
+            nolHoldTimer = setInterval(() => {
+                sec = Math.max(0, sec - 1);
+                const m = Math.floor(sec / 60);
+                const s = String(sec % 60).padStart(2, '0');
+                const el = document.getElementById('nol-seat-hold-timer');
+                if (el) el.textContent = `${m}:${s}`;
+            }, 1000);
+        }
+
+        function generateCaptcha() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            captchaCode = code;
+            document.getElementById('captcha-input').value = '';
+            document.getElementById('captcha-error').classList.add('hidden');
+
+            const canvas = document.getElementById('captcha-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let i = 0; i < 5; i++) {
+                ctx.strokeStyle = i % 2 === 0 ? '#cbd5e1' : '#94a3b8';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.moveTo(Math.random() * 40, Math.random() * 62);
+                ctx.lineTo(170 + Math.random() * 40, Math.random() * 62);
+                ctx.stroke();
+            }
+
+            ctx.font = 'italic 900 28px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#0f172a';
+            ctx.textBaseline = 'middle';
+            for (let i = 0; i < code.length; i++) {
+                ctx.save();
+                ctx.translate(22 + i * 29, 32 + (Math.random() * 6 - 3));
+                ctx.rotate((Math.random() - 0.5) * 0.25);
+                ctx.fillText(code[i], 0, 0);
+                ctx.restore();
+            }
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(18, 44);
+            ctx.lineTo(192, 16);
+            ctx.stroke();
+
+            setTimeout(() => document.getElementById('captcha-input').focus(), 60);
+        }
+
+        function verifyCaptcha(e) {
+            e.preventDefault();
+            const val = document.getElementById('captcha-input').value.trim().toUpperCase();
+            if (val === captchaCode) {
+                captchaPassed = true;
+                captchaDuration = (performance.now() - captchaStartTime) / 1000;
+                document.getElementById('captcha-overlay').classList.add('hidden');
+            } else {
+                document.getElementById('captcha-error').classList.remove('hidden');
+                generateCaptcha();
+            }
+        }
+
+        function skipCaptchaTemporarily() {
+            document.getElementById('captcha-overlay').classList.add('hidden');
+            showSeatToast('ℹ️ 좌석 선택 전 보안문자 입력이 필요합니다.');
+        }
+
+        function renderSplitGradeList() {
+            const p = PLATFORMS[currentPlatform];
+            const container = document.getElementById('split-grade-list');
+            container.innerHTML = p.grades.map(g => {
+                const remain = countGradeRemaining(g.id);
+                const isSel = selectedGradeId === g.id;
+                return `
+                    <button onclick="selectSplitGrade('${g.id}')"
+                        class="w-full p-2.5 rounded border text-left transition flex items-center justify-between ${isSel ? 'border-slate-900 bg-slate-100 font-black' : 'border-slate-200 bg-white hover:bg-slate-50 font-bold'}">
+                        <div class="flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-sm shrink-0" style="background-color:${g.color}"></span>
+                            <span class="text-xs text-slate-800">${g.name}</span>
+                        </div>
+                        <span class="text-[11px] font-mono-num ${remain > 0 ? 'text-slate-600' : 'text-rose-500'}">${remain}석</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectSplitGrade(gradeId) {
+            selectedGradeId = gradeId;
+            selectedZoneId = null;
+            renderSplitGradeList();
+            renderSplitZoneList();
+            updateGotoSeatGridBtn();
+        }
+
+        function renderSplitZoneList() {
+            const labels = VENUES[currentVenue].zoneLabels;
+            const zones = HWAJUNG_ZONES.filter(z => z.gradeId === selectedGradeId);
+            const container = document.getElementById('split-zone-list');
+            container.innerHTML = zones.map(z => {
+                const remain = countZoneRemaining(z.id);
+                const isSel = selectedZoneId === z.id;
+                return `
+                    <button onclick="selectSplitZone('${z.id}')"
+                        class="w-full px-3 py-2 rounded border text-left text-xs flex items-center justify-between transition ${isSel ? 'border-slate-900 bg-slate-900 text-white font-black' : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold'}">
+                        <span>${labels[z.id] || z.name}</span>
+                        <span class="font-mono-num text-[11px] ${isSel ? 'text-emerald-300' : (remain > 0 ? 'text-slate-500' : 'text-rose-500')}">${remain}석</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectSplitZone(zoneId) {
+            selectedZoneId = zoneId;
+            renderSplitZoneList();
+            updateGotoSeatGridBtn();
+        }
+
+        function updateGotoSeatGridBtn() {
+            const btn = document.getElementById('goto-seatgrid-btn');
+            const p = PLATFORMS[currentPlatform];
+            if (selectedZoneId) {
+                btn.disabled = false;
+                btn.style.backgroundColor = p.primary;
+                btn.className = 'flex-1 py-3.5 rounded text-xs sm:text-sm font-bold text-white cursor-pointer transition shadow';
+            } else {
+                btn.disabled = true;
+                btn.style.backgroundColor = '';
+                btn.className = 'flex-1 py-3.5 rounded text-xs sm:text-sm font-bold bg-[#c8cbd0] text-white cursor-not-allowed transition';
+            }
+        }
+
+        function selectZoneFromMap(zoneId) {
+            if (!captchaPassed && PLATFORMS[currentPlatform].hasCaptcha) {
+                document.getElementById('captcha-overlay').classList.remove('hidden');
+                return;
+            }
+            const z = HWAJUNG_ZONES.find(item => item.id === zoneId);
+            if (!z) return;
+            selectedGradeId = z.gradeId;
+            selectedZoneId = z.id;
+            openSelectedZoneDetail();
+        }
+
+        function openSelectedZoneDetail() {
+            if (!selectedZoneId) return;
+            if (!captchaPassed && PLATFORMS[currentPlatform].hasCaptcha) {
+                document.getElementById('captcha-overlay').classList.remove('hidden');
+                return;
+            }
+
+            const z = HWAJUNG_ZONES.find(item => item.id === selectedZoneId);
+            const p = PLATFORMS[currentPlatform];
+            const g = p.grades.find(item => item.id === z.gradeId);
+            const vLabel = VENUES[currentVenue].zoneLabels[z.id] || z.id;
+            const isNol = currentPlatform === 'nol';
+
+            showModalScreen('screen-seatdetail');
+
+            document.getElementById('detail-subbar-melon').classList.toggle('hidden', isNol);
+            document.getElementById('nol-zoomed-zone-header').classList.toggle('hidden', !isNol);
+            document.getElementById('nol-detail-footer').classList.toggle('hidden', !isNol);
+            document.getElementById('melon-detail-dark-sheet').classList.toggle('hidden', isNol);
+            document.getElementById('melon-detail-footer').classList.toggle('hidden', isNol);
+
+            document.getElementById('detail-zone-title').textContent = `${vLabel} 구역`;
+            document.getElementById('nol-zoomed-zone-num').textContent = vLabel;
+            const dot = document.getElementById('minimap-dot');
+            if (dot) {
+                dot.setAttribute('cx', z.mx);
+                dot.setAttribute('cy', z.my);
+            }
+
+            renderZoneSeatGrid();
+        }
+
+        function backToZoneMap() {
+            showModalScreen('screen-zonemap');
+            if (currentPlatform !== 'nol') {
+                renderSplitGradeList();
+                if (selectedGradeId) renderSplitZoneList();
+                updateGotoSeatGridBtn();
+            }
+        }
+
+        // ==================== SEAT GRID & BOT COMPETITION ====================
+        function initAllZoneSeats() {
+            zoneSeatMaps = {};
+            const occRate = currentDifficulty === 'hard' ? 0.86 : (currentDifficulty === 'normal' ? 0.62 : 0.30);
+
+            HWAJUNG_ZONES.forEach(z => {
+                const rows = [];
+                for (let r = 0; r < ROW_LETTERS.length; r++) {
+                    const cols = [];
+                    const rowBonus = r < 4 ? 0.12 : 0;
+                    for (let c = 1; c <= COLS_PER_ROW; c++) {
+                        const taken = Math.random() < Math.min(0.96, occRate + rowBonus);
+                        cols.push({
+                            row: ROW_LETTERS[r],
+                            col: c,
+                            status: taken ? 'taken' : 'available'
+                        });
+                    }
+                    rows.push(cols);
+                }
+                zoneSeatMaps[z.id] = rows;
+            });
+        }
+
+        function countZoneRemaining(zoneId) {
+            const grid = zoneSeatMaps[zoneId] || [];
+            let count = 0;
+            grid.forEach(row => row.forEach(s => { if (s.status === 'available') count++; }));
+            return count;
+        }
+
+        function countGradeRemaining(gradeId) {
+            return HWAJUNG_ZONES.filter(z => z.gradeId === gradeId)
+                .reduce((acc, z) => acc + countZoneRemaining(z.id), 0);
+        }
+
+        function renderZoneSeatGrid() {
+            if (!selectedZoneId) return;
+            const z = HWAJUNG_ZONES.find(item => item.id === selectedZoneId);
+            const p = PLATFORMS[currentPlatform];
+            const g = p.grades.find(item => item.id === z.gradeId);
+            const vLabel = VENUES[currentVenue].zoneLabels[z.id] || z.id;
+            const remain = countZoneRemaining(z.id);
+
+            document.getElementById('detail-zone-grade').textContent = `${g.name} · 잔여 ${remain}석`;
+
+            const isNol = currentPlatform === 'nol';
+            const container = document.getElementById('detail-rows-container');
+            const rows = zoneSeatMaps[z.id] || [];
+
+            container.innerHTML = rows.map(rowSeats => {
+                const rowLetter = rowSeats[0].row;
+                const seatsHtml = rowSeats.map(s => {
+                    const seatKey = `${z.id}-${s.row}-${s.col}`;
+                    const isSelected = selectedSeats.some(item => item.key === seatKey);
+
+                    if (isNol) {
+                        let cls = 'w-4 h-4 sm:w-5 sm:h-5 rounded-full nol-dot flex items-center justify-center text-[8px] font-black ';
+                        let style = '';
+                        if (isSelected) {
+                            cls += 'bg-[#4154FF] text-white ring-2 ring-offset-1 ring-[#4154FF]';
+                        } else if (s.status === 'taken') {
+                            cls += 'bg-slate-200 cursor-not-allowed';
+                        } else {
+                            cls += 'cursor-pointer hover:scale-110';
+                            style = `background-color: ${g.color};`;
+                        }
+                        return `<button type="button" onclick="toggleSeat('${z.id}', '${s.row}', ${s.col})" class="${cls}" style="${style}" title="${vLabel} ${s.row}열 ${s.col}번">${isSelected ? '✓' : ''}</button>`;
+                    } else {
+                        let cls = 'w-4 h-4 sm:w-5 sm:h-5 rounded-[2px] seat-btn flex items-center justify-center text-[9px] font-black ';
+                        let style = '';
+                        if (isSelected) {
+                            cls += 'bg-slate-900 text-white ring-1 ring-slate-900';
+                        } else if (s.status === 'taken') {
+                            cls += 'bg-[#d4d6da] cursor-not-allowed';
+                        } else {
+                            cls += 'cursor-pointer hover:opacity-80';
+                            style = `background-color: ${g.color};`;
+                        }
+                        return `<button type="button" onclick="toggleSeat('${z.id}', '${s.row}', ${s.col})" class="${cls}" style="${style}" title="${vLabel} ${s.row}열 ${s.col}번">${isSelected ? '✓' : ''}</button>`;
+                    }
+                }).join('');
+
+                return `
+                    <div class="flex items-center justify-center gap-1.5">
+                        <span class="w-4 text-[10px] font-bold text-slate-400 text-right shrink-0">${rowLetter}</span>
+                        <div class="flex items-center gap-1">${seatsHtml}</div>
+                    </div>
+                `;
+            }).join('');
+
+            updateSelectedSeatsUI();
+        }
+
+        function toggleSeat(zoneId, row, col) {
+            const grid = zoneSeatMaps[zoneId];
+            const rowObj = grid.find(r => r[0].row === row);
+            const seat = rowObj.find(c => c.col === col);
+            const seatKey = `${zoneId}-${row}-${col}`;
+
+            const existingIdx = selectedSeats.findIndex(s => s.key === seatKey);
+            if (existingIdx >= 0) {
+                selectedSeats.splice(existingIdx, 1);
+                renderZoneSeatGrid();
+                return;
+            }
+
+            if (seat.status === 'taken') {
+                showSeatToast('⚠️ 이미 선택된 좌석입니다! (이선좌)');
+                return;
+            }
+
+            if (selectedSeats.length >= 2) {
+                showSeatToast('ℹ️ 1인 최대 2매까지 선택 가능합니다.');
+                return;
+            }
+
+            const z = HWAJUNG_ZONES.find(item => item.id === zoneId);
+            const p = PLATFORMS[currentPlatform];
+            const g = p.grades.find(item => item.id === z.gradeId);
+            const vLabel = VENUES[currentVenue].zoneLabels[z.id] || z.id;
+
+            selectedSeats.push({
+                key: seatKey,
+                zoneId,
+                zoneLabel: vLabel,
+                gradeName: g.name,
+                price: g.price,
+                row,
+                col
+            });
+
+            renderZoneSeatGrid();
+        }
+
+        function updateSelectedSeatsUI() {
+            const p = PLATFORMS[currentPlatform];
+            const total = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+
+            if (currentPlatform === 'nol') {
+                const emptyEl = document.getElementById('nol-bar-empty');
+                const filledEl = document.getElementById('nol-bar-filled');
+                if (selectedSeats.length === 0) {
+                    emptyEl.classList.remove('hidden');
+                    filledEl.classList.add('hidden');
+                } else {
+                    emptyEl.classList.add('hidden');
+                    filledEl.classList.remove('hidden');
+                    document.getElementById('nol-bar-seat-text').textContent =
+                        selectedSeats.map(s => `${s.zoneLabel} ${s.row}열 ${s.col}번`).join(', ');
+                    document.getElementById('nol-bar-price-text').textContent = `${total.toLocaleString()}원`;
+                }
+            } else {
+                const labelEl = document.getElementById('dark-selected-label');
+                labelEl.style.color = p.primary;
+                labelEl.textContent = `선택좌석(${selectedSeats.length})`;
+                document.getElementById('dark-total-price').textContent = `${total.toLocaleString()}원`;
+
+                const chipsEl = document.getElementById('dark-selected-chips');
+                chipsEl.innerHTML = selectedSeats.map(s => `
+                    <span class="px-2 py-0.5 rounded bg-white/15 text-[11px] font-bold text-white flex items-center gap-1">
+                        [${s.gradeName}] ${s.zoneLabel} ${s.row}열 ${s.col}번
+                        <button onclick="toggleSeat('${s.zoneId}', '${s.row}', ${s.col})" class="text-slate-300 hover:text-white ml-0.5">✕</button>
+                    </span>
+                `).join('');
+
+                const completeBtn = document.getElementById('seat-complete-btn');
+                if (selectedSeats.length > 0) {
+                    completeBtn.disabled = false;
+                    completeBtn.style.backgroundColor = p.primary;
+                    completeBtn.className = 'flex-1 py-3.5 rounded text-xs sm:text-sm font-bold text-white cursor-pointer transition shadow';
+                    completeBtn.textContent = `다음 (${selectedSeats.length}석)`;
+                } else {
+                    completeBtn.disabled = true;
+                    completeBtn.style.backgroundColor = '';
+                    completeBtn.className = 'flex-1 py-3.5 rounded text-xs sm:text-sm font-bold bg-[#c8cbd0] text-white cursor-not-allowed transition';
+                    completeBtn.textContent = '다음 (0석)';
+                }
+            }
+        }
+
+        function refreshAllAvailability() {
+            HWAJUNG_ZONES.forEach(z => {
+                const grid = zoneSeatMaps[z.id];
+                if (!grid) return;
+                const r = Math.floor(Math.random() * ROW_LETTERS.length);
+                const c = Math.floor(Math.random() * COLS_PER_ROW);
+                if (grid[r][c].status === 'taken' && Math.random() < 0.45) {
+                    grid[r][c].status = 'available';
+                }
+            });
+            if (currentPlatform !== 'nol') {
+                renderSplitGradeList();
+                if (selectedGradeId) renderSplitZoneList();
+            }
+            showSeatToast('🔄 잔여 좌석 현황이 새로고침 되었습니다.');
+        }
+
+        function refreshCurrentZoneSeats() {
+            if (!selectedZoneId) return;
+            const grid = zoneSeatMaps[selectedZoneId];
+            for (let i = 0; i < 3; i++) {
+                const r = Math.floor(Math.random() * ROW_LETTERS.length);
+                const c = Math.floor(Math.random() * COLS_PER_ROW);
+                if (grid[r][c].status === 'taken' && Math.random() < 0.55) {
+                    grid[r][c].status = 'available';
+                }
+            }
+            renderZoneSeatGrid();
+            showSeatToast('🔄 좌석 현황 새로고침 완료!');
+        }
+
+        function startBotSeatCompetition() {
+            clearInterval(botTimer);
+            const intervalMs = currentDifficulty === 'hard' ? 450 : (currentDifficulty === 'normal' ? 950 : 2200);
+            botTimer = setInterval(() => {
+                const z = HWAJUNG_ZONES[Math.floor(Math.random() * HWAJUNG_ZONES.length)];
+                const grid = zoneSeatMaps[z.id];
+                if (!grid) return;
+                const r = Math.floor(Math.random() * ROW_LETTERS.length);
+                const c = Math.floor(Math.random() * COLS_PER_ROW);
+                const seat = grid[r][c];
+                const seatKey = `${z.id}-${seat.row}-${seat.col}`;
+                if (seat.status === 'available' && !selectedSeats.some(s => s.key === seatKey)) {
+                    seat.status = 'taken';
+                    if (selectedZoneId === z.id && !document.getElementById('screen-seatdetail').classList.contains('hidden')) {
+                        renderZoneSeatGrid();
+                    }
+                }
+            }, intervalMs);
+        }
+
+        // ==================== PAYMENT & COMPLETION ====================
+        function goToPayment() {
+            if (selectedSeats.length === 0) return;
+            clearInterval(botTimer);
+            clearInterval(nolHoldTimer);
+
+            const p = PLATFORMS[currentPlatform];
+            const v = VENUES[currentVenue];
+            showModalScreen('screen-payment');
+
+            document.getElementById('delivery-opt-1').textContent = p.delivery1;
+            document.getElementById('pay-venue-name').textContent = v.name;
+            document.getElementById('pay-summary-seats').textContent =
+                selectedSeats.map(s => `${s.gradeName} ${s.zoneLabel} ${s.row}열 ${s.col}번`).join(' / ');
+
+            const ticketSum = selectedSeats.reduce((sum, s) => sum + s.price, 0);
+            const fee = selectedSeats.length * 2000;
+            document.getElementById('pay-ticket-amount').textContent = `${ticketSum.toLocaleString()}원 + ${fee.toLocaleString()}원`;
+            document.getElementById('pay-final-total').textContent = `${(ticketSum + fee).toLocaleString()}원`;
+
+            const payGrid = document.getElementById('payment-methods-grid');
+            payGrid.innerHTML = p.payments.map((pm, idx) => `
+                <label class="border ${idx === 0 ? 'border-slate-900 bg-slate-50 font-bold' : 'border-slate-200 text-slate-600'} p-2.5 rounded-lg flex items-center justify-between cursor-pointer">
+                    <span class="flex items-center gap-2">
+                        <input type="radio" name="paymethod" ${idx === 0 ? 'checked' : ''} class="accent-slate-900">
+                        <span>${pm.name}</span>
+                    </span>
+                    ${pm.tag ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black text-white" style="background-color:${p.primary}">${pm.tag}</span>` : ''}
+                </label>
+            `).join('');
+
+            const payBtn = document.getElementById('final-pay-btn');
+            payBtn.style.backgroundColor = p.primary;
+
+            clearInterval(paymentTimer);
+            let holdSec = 420;
+            paymentTimer = setInterval(() => {
+                holdSec = Math.max(0, holdSec - 1);
+                const mm = String(Math.floor(holdSec / 60)).padStart(2, '0');
+                const ss = String(holdSec % 60).padStart(2, '0');
+                document.getElementById('payment-hold-timer').textContent = `${mm}:${ss}`;
+            }, 1000);
+        }
+
+        function completeBooking() {
+            clearInterval(paymentTimer);
+            const totalElapsed = ((performance.now() - bookingStartTime) / 1000).toFixed(2);
+            const p = PLATFORMS[currentPlatform];
+            const v = VENUES[currentVenue];
+
+            showModalScreen('screen-result');
+
+            document.getElementById('res-venue-sub').textContent = `${v.name} 입성 성공!`;
+            document.getElementById('stat-total-time').textContent = `${totalElapsed}초`;
+            document.getElementById('stat-reaction-time').textContent = `${reactionSpeed.toFixed(2)}초`;
+            document.getElementById('stat-captcha-time').textContent = p.hasCaptcha ? `${captchaDuration.toFixed(2)}초` : '면제';
+
+            const prefix = currentPlatform === 'melon' ? 'M' : (currentPlatform === 'nol' ? 'N' : 'C');
+            document.getElementById('res-number').textContent = `${prefix}2026${Math.floor(100000 + Math.random() * 900000)}`;
+            document.getElementById('res-title').textContent = p.title;
+            document.getElementById('res-venue').textContent = `${v.name} · ${p.rounds[selectedRoundIndex]}`;
+            const seatStr = selectedSeats.map(s => `${s.gradeName} ${s.zoneLabel} ${s.row}열 ${s.col}번`).join(', ');
+            document.getElementById('res-seats').textContent = seatStr;
+
+            if (typeof window.submitRankingScore === 'function') {
+                window.submitRankingScore({
+                    platform: currentPlatform,
+                    totalTime: totalElapsed,
+                    reactionSpeed: reactionSpeed.toFixed(2),
+                    seatSummary: `${v.name} · ${seatStr}`
+                });
+            }
+        }
+
+        // ==================== MODAL & TOAST HELPERS ====================
+        function showModalScreen(screenId) {
+            ['screen-queue', 'screen-zonemap', 'screen-seatdetail', 'screen-payment', 'screen-result'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        function closeTicketingModal() {
+            clearInterval(queueTimer);
+            clearInterval(botTimer);
+            clearInterval(paymentTimer);
+            clearInterval(nolHoldTimer);
+            document.getElementById('ticketing-modal').classList.add('hidden');
+        }
+
+        let toastTimeout = null;
+        function showSeatToast(msg) {
+            const toast = document.getElementById('seat-toast');
+            if (!toast) return;
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 2000);
+        }
+    </script>
+</body>
+</html>
